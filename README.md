@@ -33,9 +33,26 @@ const { svg } = mine.frame(Date.now())
 | --- | --- | --- |
 | `seed` | a number | Fixes where clouds, stars, fireflies and the like fall. Left out, each `create` draws a new one. |
 | `hemisphere` | `'north'` (default), `'south'` | South turns the seasons half a year about and lights the moon from the other side. |
+| `stepSeconds` | a number, 60 by default | Seconds between one picture and the next. Under 60, keys carry the seconds too (`HHMMSS-PP-SS`), and `frame().nextAt` and the scene's own `nextAt()` follow the step. |
+| `motionSpeed` | a number, 1 by default, or `'step'` | How fast the clouds, mist, snow, leaves and petals go against the clock. 1 is a cloud one unit a minute, moved by fractions of a unit when pictures come more often; `'step'` moves one unit every picture. The sun, moon, stars and colors always follow the clock. |
 | `styles` | `'css'` (default), `'inline'` | `'css'` colors shapes through one `<style>` block and class names. `'inline'` writes each color onto its shape, for SVG renderers that read no style sheet. Both draw the same pixels. |
 
 Also exported: `VERSION`, `WIDTH`, `HEIGHT`, `keyAt`, `nextAt`, `draw`, `describe`, `moonPhase`, `seasonAt`, `scene`, `PHASE_STEPS`, `SEASON_STEPS`. [scene.d.ts](scene.d.ts) describes each.
+
+## Animating it
+
+A host that draws many frames a second should not ask for a whole picture each frame. `layers(epochMs)` gives the same picture as a stack of layers, back to front:
+
+```js
+const scene = create({ motionSpeed: 30 })
+const { layers } = scene.layers(Date.now()) // about once a second
+// each: { id, key, svg, width, height, x, y, vx, vy, repeatX, repeatY }
+```
+
+- Draw each layer's `svg` as an image, scaled like the whole picture (same units, no smoothing), in order.
+- A layer with `vx` or `vy` moves: each frame put it at `x + vx * seconds`, `y + vy * seconds`, counting seconds from the call, and repeat it every `width` across (`repeatX`) or `height` down (`repeatY`) so it fills the picture. These are the two cloud layers, the two mist layers and, in winter, two of falling snow.
+- Ask again about once a second. A layer's image need only be made again when its `key` changes: most change once a minute, and the sky (twinkle), fireflies and falling leaves once per unit of motion.
+- Put back together at any moment, the layers are the picture `scene()` draws, except that snow falls straight in layers and sways a unit in whole pictures.
 
 ## What the SVG uses
 

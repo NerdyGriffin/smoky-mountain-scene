@@ -14,7 +14,7 @@
 // a scene with its own seed, hemisphere or way of writing colors.
 
 /** This file's version, the same wherever it has been copied. */
-export const VERSION = '0.8.0'
+export const VERSION = '0.9.0'
 
 const W = 534
 /** The picture's size in its own units: hosts scale it up without smoothing. */
@@ -641,6 +641,12 @@ export function describe(minutes, phase, season) {
 export function create(options = {}) {
   const SOUTH = options.hemisphere === 'south'
   const INLINE = options.styles === 'inline'
+  // How often the picture changes, and how fast the drifting and falling things go
+  // against the clock: 1 is their own pace, a cloud a unit a minute; `'step'` moves them
+  // one unit for every change of picture instead.
+  const STEP = Math.max(1, Math.round(+options.stepSeconds || 60))
+  const SPEED = options.motionSpeed === 'step' ? 60 / STEP : Math.max(0, +options.motionSpeed || 1)
+  const PLAIN = STEP === 60 && SPEED === 1
   const SEED =
     typeof options.seed === 'number'
       ? options.seed & 0x7fffffff
@@ -931,19 +937,37 @@ export function create(options = {}) {
 
     // the last picture made, kept in case it is asked for again
   let lastMinutes = -1
+  let lastMotion = -1
+  let lastCalm = false
+  let lastParts = null
   let lastPhase = -1
   let lastSeason = -1
   let lastScene = ''
+
+  // no style sheet: each shape carries its own color, for renderers without CSS
+  const styled = (svg, attrs) =>
+    INLINE ? svg.replace(/<style>[^<]*<\/style>/, '').replace(/class="(\w+)"/g, (all, k) => attrs[k] || all) : svg
 
   /**
    * The view at a time of day, `minutes` since midnight by the local clock, with the
    * moon at `phase` (0 new, 0.5 full), in a `season` (0 winter, 1 spring, 2 summer,
    * 3 autumn; a fraction is part way to the next).
    */
-  function scene(minutes, phase = 0.5, season = SUMMER) {
+  function scene(minutes, phase = 0.5, season = SUMMER, motion, calm) {
     const m = ((Math.floor(minutes) % 1440) + 1440) % 1440
     const ph = phase - Math.floor(phase)
-    if (m === lastMinutes && ph === lastPhase && season === lastSeason) {
+    // What moves goes by `motion`, minutes of its own that may run faster than the
+    // clock's and by fractions; left out, it is the minute, in whole steps. `tick` is
+    // the whole step it has reached and `part` how far it is into the next. A `calm`
+    // picture keeps the smoke and the lamp on the clock's minute.
+    const smooth = typeof motion === 'number'
+    const u = smooth ? Math.max(0, motion) : m
+    const tick = Math.floor(u)
+    const part = u - tick
+    const T = tick % 1440
+    const slow = calm ? m : tick
+    const at = n => +n.toFixed(2)
+    if (m === lastMinutes && ph === lastPhase && season === lastSeason && u === lastMotion && !calm === !lastCalm) {
       return lastScene
     }
 
@@ -1038,14 +1062,14 @@ export function create(options = {}) {
         const dy = sy - y
         if (!moonAt || dx * dx + dy * dy > 72) {
           // about one in eight is drawn fainter each minute: a twinkle
-          const set = pick(m, k) < 0.125 ? dimmed : paths
+          const set = pick(tick, k) < 0.125 ? dimmed : paths
           set[k % 3] += block(sx, sy, 1, 1)
         }
       }
       // now and then on a dark night, for one minute, a shooting star
-      if (dark > 0.9 && pick(m, 9001) < 1 / 180) {
-        const sx = Math.round(20 + pick(m, 9002) * (W - 60))
-        const sy = Math.round(6 + pick(m, 9003) * 30)
+      if (dark > 0.9 && pick(tick, 9001) < 1 / 180) {
+        const sx = Math.round(20 + pick(tick, 9002) * (W - 60))
+        const sy = Math.round(6 + pick(tick, 9003) * 30)
         if (Math.abs(sx - x) > 20 || Math.abs(sy - y) > 20) {
           for (let n = 0; n < 6; n++) {
             paths[0] += block(sx + n, sy + (n >> 1), 1, 1)
@@ -1059,7 +1083,7 @@ export function create(options = {}) {
     }
     const lamp =
       dark > 0.05
-        ? `<rect fill="#ffb347" opacity="${(0.3 * dark * (0.8 + 0.4 * pick(m, 9004))).toFixed(2)}" x="${CABIN - 1}" y="${CB - 8}" width="7" height="7"/>`
+        ? `<rect fill="#ffb347" opacity="${(0.3 * dark * (0.8 + 0.4 * pick(slow, 9004))).toFixed(2)}" x="${CABIN - 1}" y="${CB - 8}" width="7" height="7"/>`
         : ''
 
     // each season's own details, as strong as the season is, dimmed by the dark
@@ -1071,28 +1095,35 @@ export function create(options = {}) {
     const flowers = show(weights[SPRING] * dim, FLOWERS)
     const snow = show(weights[WINTER], `<path class="sn" d="${SNOW}"/>`)
     const roofSnow = show(weights[WINTER], `<path class="sn" d="${SNOW_ROOF}"/>`)
-    const smoke = smokeAt(m, 1, 4, 0.14) + show(weights[WINTER], smokeAt(m, 5, 6, 0.1))
+    const smoke = smokeAt(slow % 1440, 1, 4, 0.14) + show(weights[WINTER], smokeAt(slow % 1440, 5, 6, 0.1))
 
     // what is in the air: snow, or a few leaves or petals
-    let flakes = ''
+    // Part way into a step the flakes are slid on by that part of their fall, the fast
+    // ones twice as far, and the leaves and petals likewise.
+    const flakes = ['', '']
     if (weights[WINTER] > 0.02) {
       for (let k = 0; k < FLAKES.length; k++) {
-        const fy = (FLAKES[k][1] + FLAKES[k][2] * m) % 144
+        const fy = (FLAKES[k][1] + FLAKES[k][2] * T) % 144
         if (fy < 141) {
-          flakes += block(FLAKES[k][0] + SWAY[(m + k) % 4], fy, 1, 1)
+          flakes[part ? FLAKES[k][2] - 1 : 0] += block(FLAKES[k][0] + SWAY[(T + k) % 4], fy, 1, 1)
         }
       }
     }
-    const air =
-      show(weights[WINTER] * 0.9, `<path class="sn" d="${flakes}"/>`) +
-      show(weights[AUTUMN] * dim, weights[AUTUMN] > 0.02 ? falling(m, LEAF_TINTS) : '') +
-      show(weights[SPRING] * dim, weights[SPRING] > 0.02 ? falling(m, PETAL_TINTS) : '')
+    const slid = (down, body) => (part ? `<g transform="translate(0 ${at(down * part)})">${body}</g>` : body)
+    const snowfall = show(
+      weights[WINTER] * 0.9,
+      slid(1, `<path class="sn" d="${flakes[0]}"/>`) + (part ? slid(2, `<path class="sn" d="${flakes[1]}"/>`) : '')
+    )
+    const leaffall =
+      show(weights[AUTUMN] * dim, weights[AUTUMN] > 0.02 ? slid(1, falling(T, LEAF_TINTS)) : '') +
+      show(weights[SPRING] * dim, weights[SPRING] > 0.02 ? slid(1, falling(T, PETAL_TINTS)) : '')
+    const air = snowfall + leaffall
 
     // the clouds a step along each minute, the far ones at half the pace, and the mist
     // slower still, its two layers opposite ways
-    const nearDx = m % CLOUD_LOOP
-    const farDx = Math.floor(m / 2) % CLOUD_LOOP
-    const mistDx = Math.floor(m / 3) % CORE
+    const nearDx = at(u % CLOUD_LOOP)
+    const farDx = smooth ? at((u / 2) % CLOUD_LOOP) : Math.floor(m / 2) % CLOUD_LOOP
+    const mistDx = smooth ? at((u / 3) % CORE) : Math.floor(m / 3) % CORE
 
     // The broadleaf trees: green in spring and summer, turning in autumn, and bare from
     // the middle of the change into winter until the middle of the change out of it.
@@ -1125,82 +1156,179 @@ export function create(options = {}) {
     let glow = ''
     if (dark > 0.3 && warmth > 0.02) {
       for (let k = 0; k < FLIES.length; k++) {
-        if (pick(m, 5000 + k) < 0.5) {
+        if (pick(tick, 5000 + k) < 0.5) {
           glow += block(FLIES[k][0], FLIES[k][1], 1, 1)
         }
       }
     }
     const flies = dark > 0.3 ? show(dark * warmth, `<path fill="#d8f26a" d="${glow}"/>`) : ''
 
+    const window_ = `<rect class="wn" x="${CABIN + 1}" y="${CB - 6}" width="3" height="3"/>`
+    // the picture back to front, in the pieces a host that animates draws apart
+    lastParts = {
+      css,
+      attrs,
+      sky: SKY + stars + sky,
+      ridge1: RIDGE_1,
+      ridge23: RIDGE_23,
+      ridge4: RIDGE_4 + farLeaves,
+      land: RIDGE_5 + leaves + blossom + LAND_NEAR + snow + hardwoods + smoke + CABIN_PARTS + roofSnow + lamp + window_ + LAND_FRONT + flowers,
+      leaffall,
+      flies,
+      snowing: weights[WINTER] > 0.02 ? weights[WINTER] * 0.9 : 0,
+      tick,
+    }
+    const P = lastParts
     lastScene =
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">` +
       `<style>${css}</style>` +
-      SKY +
-      stars +
-      sky +
+      P.sky +
       drift(FAR, farDx) +
-      RIDGE_1 +
+      P.ridge1 +
       drift(NEAR, nearDx) +
-      RIDGE_23 +
+      P.ridge23 +
       `<path class="mi" transform="translate(${mistDx})" d="${MIST_A}"/>` +
-      RIDGE_4 +
-      farLeaves +
+      P.ridge4 +
       `<path class="mi" transform="translate(${-mistDx})" d="${MIST_B}"/>` +
-      RIDGE_5 +
-      leaves +
-      blossom +
-      LAND_NEAR +
-      snow +
-      hardwoods +
-      smoke +
-      CABIN_PARTS +
-      roofSnow +
-      lamp +
-      `<rect class="wn" x="${CABIN + 1}" y="${CB - 6}" width="3" height="3"/>` +
-      LAND_FRONT +
-      flowers +
+      P.land +
       air +
       flies +
       `</svg>`
-    if (INLINE) {
-      // no style sheet: each shape carries its own color, for renderers without CSS
-      lastScene = lastScene
-        .replace(/<style>[^<]*<\/style>/, '')
-        .replace(/class="(\w+)"/g, (all, k) => attrs[k] || all)
-    }
+    lastScene = styled(lastScene, attrs)
     lastMinutes = m
+    lastMotion = u
+    lastCalm = !!calm
     lastPhase = ph
     lastSeason = season
 
     return lastScene
   }
 
+  // This scene's key for a moment: the shared one, with the seconds after the minute
+  // when its pictures change more often than minutes do, as `HHMMSS-PP-SS`.
+  const side = SOUTH ? 'south' : 'north'
+  function ownKey(epochMs) {
+    const from = epochMs - (epochMs % (STEP * 1000))
+    const key = keyAt(from, side)
+    return STEP % 60 ? key.slice(0, 4) + two(new Date(from).getSeconds()) + key.slice(4) : key
+  }
+  // minutes of motion reached, so many seconds after midnight
+  const motionAt = seconds => (seconds / 60) * SPEED
+
   // The picture for a key from `keyAt`, with what it shows in words, or nothing if the
   // text is not such a key.
   function draw(key) {
-    const parts = /^(\d\d)(\d\d)-(\d\d)-(\d\d)$/.exec(String(key))
+    const parts = /^(\d\d)(\d\d)(\d\d)?-(\d\d)-(\d\d)$/.exec(String(key))
     if (!parts) {
       return null
     }
     const minutes = +parts[1] * 60 + +parts[2]
-    const phase = +parts[3] / PHASE_STEPS
-    const season = +parts[4] / SEASON_STEPS
-    return { key: parts[0], minutes, phase, season, svg: scene(minutes, phase, season), description: describe(minutes, phase, season) }
+    const phase = +parts[4] / PHASE_STEPS
+    const season = +parts[5] / SEASON_STEPS
+    const motion = PLAIN ? undefined : motionAt(minutes * 60 + +(parts[3] || 0))
+    return { key: parts[0], minutes, phase, season, svg: scene(minutes, phase, season, motion), description: describe(minutes, phase, season) }
   }
 
   // Everything a host needs for a moment: the picture, its key and description, and when
   // to ask again.
   function frame(epochMs) {
-    const made = draw(keyAt(epochMs, SOUTH ? 'south' : 'north'))
-    made.nextAt = nextAt(epochMs)
+    const made = draw(ownKey(epochMs))
+    made.nextAt = (Math.floor(epochMs / (STEP * 1000)) + 1) * STEP * 1000
     return made
+  }
+
+  // The same picture in layers, back to front, for a host that animates: it draws each
+  // as an image scaled like the whole, and between calls slides the moving ones itself,
+  // from `x`, `y` at `at` by `vx`, `vy` units a second, repeating every `width` or
+  // `height` where `repeatX` or `repeatY` says so. A layer's image need only be made
+  // again when its `key` changes.
+  function layers(epochMs) {
+    const now = new Date(epochMs)
+    const seconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000
+    const key = keyAt(epochMs, side)
+    const made = /^(\d\d)(\d\d)-(\d\d)-(\d\d)$/.exec(key)
+    const minutes = +made[1] * 60 + +made[2]
+    const phase = +made[3] / PHASE_STEPS
+    const season = +made[4] / SEASON_STEPS
+    const u = motionAt(seconds)
+    // whole steps only: the sliding between them is the host's
+    scene(minutes, phase, season, Math.floor(u), true)
+    const P = lastParts
+    const pace = SPEED / 60
+    const wrap = (body, w, h) =>
+      styled(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges"><style>${P.css}</style>${body}</svg>`,
+        P.attrs
+      )
+    const still = (id, body, ticking) => ({
+      id,
+      key: `${id}:${key}${ticking ? ':' + P.tick : ''}`,
+      svg: wrap(body, W, H),
+      width: W,
+      height: H,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      repeatX: false,
+      repeatY: false,
+    })
+    const moving = (id, body, w, h, x, y, vx, vy) => ({
+      id,
+      key: `${id}:${key}`,
+      svg: wrap(body, w, h),
+      width: w,
+      height: h,
+      x: +x.toFixed(3),
+      y: +y.toFixed(3),
+      vx,
+      vy,
+      repeatX: vx !== 0,
+      repeatY: vy !== 0,
+    })
+    const turn = (n, loop) => ((n % loop) + loop) % loop
+    const out = [
+      still('sky', P.sky, true),
+      moving('clouds-far', drift(FAR, 0), CLOUD_LOOP, H, turn(u / 2, CLOUD_LOOP), 0, pace / 2, 0),
+      still('ridge-1', P.ridge1),
+      moving('clouds-near', drift(NEAR, 0), CLOUD_LOOP, H, turn(u, CLOUD_LOOP), 0, pace, 0),
+      still('ridge-2', P.ridge23),
+      moving('mist-far', `<path class="mi" d="${MIST_A}"/>`, CORE, H, turn(u / 3, CORE), 0, pace / 3, 0),
+      still('ridge-4', P.ridge4),
+      moving('mist-near', `<path class="mi" d="${MIST_B}"/>`, CORE, H, turn(-u / 3, CORE), 0, -pace / 3, 0),
+      still('land', P.land),
+    ]
+    if (P.snowing) {
+      for (let speed = 1; speed <= 2; speed++) {
+        let d = ''
+        for (let k = 0; k < FLAKES.length; k++) {
+          if (FLAKES[k][2] === speed) {
+            d += block(FLAKES[k][0], FLAKES[k][1], 1, 1)
+          }
+        }
+        out.push(
+          moving(`snow-${speed}`, `<g opacity="${P.snowing.toFixed(2)}"><path class="sn" d="${d}"/></g>`, W, 144, 0, turn(u * speed, 144), 0, pace * speed)
+        )
+      }
+    }
+    if (P.leaffall) {
+      out.push(still('falling', P.leaffall, true))
+    }
+    if (P.flies) {
+      out.push(still('fireflies', P.flies, true))
+    }
+    return { key, at: epochMs, width: W, height: H, description: describe(minutes, phase, season), layers: out }
   }
 
   return {
     scene,
     draw,
     frame,
-    keyAt: epochMs => keyAt(epochMs, SOUTH ? 'south' : 'north'),
+    layers,
+    keyAt: ownKey,
+    nextAt: epochMs => (Math.floor(epochMs / (STEP * 1000)) + 1) * STEP * 1000,
+    stepSeconds: STEP,
+    motionSpeed: SPEED,
     seed: SEED,
   }
 }
@@ -1215,8 +1343,8 @@ const own = () => shared || (shared = create())
  * moon at `phase` (0 new, 0.5 full), in a `season` (0 winter, 1 spring, 2 summer,
  * 3 autumn; a fraction is part way to the next).
  */
-export function scene(minutes, phase, season) {
-  return own().scene(minutes, phase, season)
+export function scene(minutes, phase, season, motion) {
+  return own().scene(minutes, phase, season, motion)
 }
 /** The picture for a key from `keyAt`, or nothing if the text is not one. */
 export function draw(key) {
@@ -1225,4 +1353,8 @@ export function draw(key) {
 /** The picture for a moment, with its key, its description and when to ask again. */
 export function frame(epochMs) {
   return own().frame(epochMs)
+}
+/** The picture for a moment in layers, for a host that animates between pictures. */
+export function layers(epochMs) {
+  return own().layers(epochMs)
 }

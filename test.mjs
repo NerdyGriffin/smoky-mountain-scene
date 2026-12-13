@@ -48,6 +48,36 @@ ok('frame', frame.minutes === 720 && frame.nextAt === noon + 60000 && made.draw(
 ok('known moons', Math.abs(core.moonPhase(Date.UTC(2024, 3, 8, 18, 21)) - 1) < 0.01 && Math.abs(core.moonPhase(Date.UTC(2025, 2, 14, 6, 55)) - 0.5) < 0.01)
 
 // the pictures themselves, against the ones recorded
+// finer steps and faster motion
+const late = new Date(2026, 6, 10, 22, 15, 7, 400).getTime()
+const quick = core.create({ seed: 12345, stepSeconds: 15 })
+ok('a 15 second scene keys the seconds', /^221500-\d\d-\d\d$/.test(quick.keyAt(late)) && quick.nextAt(late) - late === 7600)
+ok('its key draws its frame', quick.draw(quick.keyAt(late)).svg === quick.frame(late).svg)
+ok('it moves between minutes', quick.frame(late).svg !== quick.frame(late + 15000).svg)
+ok('a plain scene is unchanged by the options', core.create({ seed: 12345, stepSeconds: 60, motionSpeed: 1 }).frame(late).svg === made.frame(late).svg)
+ok('one step per redraw', core.create({ stepSeconds: 15, motionSpeed: 'step' }).motionSpeed === 4)
+const fast = core.create({ seed: 12345, stepSeconds: 1, motionSpeed: 30 })
+for (let i = 0; i < 3600; i += 11) {
+  for (const month of [0, 3, 6, 9]) {
+    const f = fast.frame(new Date(2026, month, 10, 21, 0, 0).getTime() + i * 1000)
+    if (/NaN|undefined|Infinity/.test(f.svg) || f.svg.length > 55000) {
+      ok(`fast frame ${month} ${i}`, false)
+    }
+  }
+}
+// layers
+for (const month of [0, 3, 6, 9]) {
+  const set = fast.layers(new Date(2026, month, 10, 22, 15, 20).getTime())
+  ok(`layers ${month}`, set.layers.length >= 9 && set.layers.every(l => l.svg.startsWith('<svg') && !/NaN|undefined/.test(l.svg + l.x + l.y + l.vx + l.vy)))
+  ok(`layer order ${month}`, set.layers.slice(0, 9).map(l => l.id).join() === 'sky,clouds-far,ridge-1,clouds-near,ridge-2,mist-far,ridge-4,mist-near,land')
+  ok(`snow layers ${month}`, (month === 0) === set.layers.some(l => l.id === 'snow-1'))
+}
+const one = fast.layers(late)
+const two = fast.layers(late + 1000)
+const near = l => l.layers.find(x => x.id === 'clouds-near')
+ok('a layer is where its speed says a second on', Math.abs(near(one).x + near(one).vx - near(two).x) < 0.01)
+ok('inline layers', core.create({ seed: 1, styles: 'inline' }).layers(late).layers.every(l => !/<style|class=/.test(l.svg)))
+
 const cases = []
 for (const m of [0, 316, 360, 404, 720, 1080, 1300]) {
   for (const season of [0, 1, 2, 3, 3.5]) {

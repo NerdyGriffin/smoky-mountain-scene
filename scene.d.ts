@@ -17,10 +17,21 @@ export type SceneOptions = {
   hemisphere?: Hemisphere
   /** `'inline'` writes each color onto its shape, for renderers that read no style sheet. */
   styles?: 'css' | 'inline'
+  /** Seconds between one picture and the next: 60 unless set. */
+  stepSeconds?: number
+  /**
+   * How fast what drifts and falls goes against the clock: 1 (the default) is its own
+   * pace, a cloud one unit a minute; 30 is thirty times that; `'step'` is one unit for
+   * every change of picture.
+   */
+  motionSpeed?: number | 'step'
 }
 
 export type Drawn = {
-  /** `HHMM-PP-SS`: the time of day, the moon's phase step and the season's step. */
+  /**
+   * `HHMM-PP-SS`: the time of day, the moon's phase step and the season's step; or
+   * `HHMMSS-PP-SS` from a scene whose pictures change more often than minutes come.
+   */
   key: string
   /** Minutes since midnight by the local clock. */
   minutes: number
@@ -39,11 +50,48 @@ export type Frame = Drawn & {
   nextAt: number
 }
 
+/** One layer of the picture, for a host that animates between pictures. */
+export type Layer = {
+  /** Which layer this is, the same from call to call. */
+  id: string
+  /** Changes when `svg` does: the image need only be made again then. */
+  key: string
+  /** The layer: one SVG string, `width` by `height` units. */
+  svg: string
+  width: number
+  height: number
+  /** Where its top left corner is at `at`, in the picture's units. */
+  x: number
+  y: number
+  /** How it moves from there, in units a second. */
+  vx: number
+  vy: number
+  /** It repeats every `width` across, or every `height` down, to fill the picture. */
+  repeatX: boolean
+  repeatY: boolean
+}
+
+export type Layers = {
+  /** `HHMM-PP-SS` for the moment. */
+  key: string
+  /** The moment asked for, which the layers' positions are for. */
+  at: number
+  width: number
+  height: number
+  description: string
+  /** Back to front. */
+  layers: Layer[]
+}
+
 export type Scene = {
-  scene(minutes: number, phase?: number, season?: number): string
+  scene(minutes: number, phase?: number, season?: number, motion?: number): string
   draw(key: string): Drawn | null
   frame(epochMs: number): Frame
+  layers(epochMs: number): Layers
   keyAt(epochMs: number): string
+  nextAt(epochMs: number): number
+  stepSeconds: number
+  motionSpeed: number
   seed: number
 }
 
@@ -55,11 +103,13 @@ export declare function create(options?: SceneOptions): Scene
  * at `phase` (0 new, 0.5 full), in a `season` (0 winter, 1 spring, 2 summer, 3 autumn;
  * a fraction is part way to the next): one SVG string.
  */
-export declare function scene(minutes: number, phase?: number, season?: number): string
+export declare function scene(minutes: number, phase?: number, season?: number, motion?: number): string
 /** The picture for a key from `keyAt`, or nothing if the text is not one. */
 export declare function draw(key: string): Drawn | null
 /** The picture for a moment, with its key, its description and when to ask again. */
 export declare function frame(epochMs: number): Frame
+/** The picture for a moment in layers, for a host that animates between pictures. */
+export declare function layers(epochMs: number): Layers
 /** The key of the picture for a moment by the local clock. */
 export declare function keyAt(epochMs: number, hemisphere?: Hemisphere): string
 /** When the picture next changes: the start of the next minute. */
