@@ -14,7 +14,7 @@
 // a scene with its own seed, hemisphere or way of writing colors.
 
 /** This file's version, the same wherever it has been copied. */
-export const VERSION = '0.9.0'
+export const VERSION = '0.9.1'
 
 const W = 534
 /** The picture's size in its own units: hosts scale it up without smoothing. */
@@ -630,6 +630,41 @@ export function describe(minutes, phase, season) {
   return `A pixel-art Tennessee mountain forest ${view}, in ${SEASON_NAMES[Math.round(season) % 4]}`
 }
 
+// the step to one side and back that falling things take, one for each step they fall
+const SWAY = [0, 1, 0, -1]
+
+/**
+ * Where a layer from `layers()` is at a moment: `{ x, y }` in the picture's units, for
+ * its top left corner, already wrapped into its repeat. It stays on whole units, as
+ * everything in the picture does, and falling snow takes its step to the side and
+ * back; pass `smooth` to slide by fractions instead.
+ */
+export function place(layer, epochMs, smooth) {
+  const dt = (epochMs - layer.at) / 1000
+  let x = layer.x + layer.vx * dt
+  let y = layer.y + layer.vy * dt
+  if (!smooth) {
+    // a whole unit for each one fully travelled, whichever way it goes
+    x = layer.vx < 0 ? Math.ceil(x - 1e-6) : Math.floor(x + 1e-6)
+    y = layer.vy < 0 ? Math.ceil(y - 1e-6) : Math.floor(y + 1e-6)
+  }
+  if (layer.repeatX) {
+    x = ((x % layer.width) + layer.width) % layer.width
+  }
+  if (layer.repeatY) {
+    y = ((y % layer.height) + layer.height) % layer.height
+  }
+  if (typeof layer.sway === 'number') {
+    // snow: a step to the side or back with each step it falls
+    const tick = Math.floor(layer.motion + layer.pace * dt + 1e-6)
+    x += SWAY[(tick + layer.sway) % 4]
+    if (!smooth) {
+      y = (tick * layer.fall) % layer.height
+    }
+  }
+  return { x, y }
+}
+
 // ---- one scene: its seed, its land, and the pictures drawn from them ----
 
 /**
@@ -816,7 +851,6 @@ export function create(options = {}) {
   // in spring, which drop from the broadleaf trees' canopies to the ground under them.
   // Each has a column and a starting row and sways a step to and fro. The rows they fall
   // through divide evenly into a day, so nothing jumps at midnight.
-  const SWAY = [0, 1, 0, -1]
   const FLAKES = []
   for (let i = 0; i < 90; i++) {
     FLAKES.push([Math.floor(rand() * W), Math.floor(rand() * 144), rand() < 0.5 ? 1 : 2])
@@ -1275,6 +1309,9 @@ export function create(options = {}) {
     })
     const moving = (id, body, w, h, x, y, vx, vy) => ({
       id,
+      at: epochMs,
+      motion: u,
+      pace,
       key: `${id}:${key}`,
       svg: wrap(body, w, h),
       width: w,
@@ -1299,16 +1336,23 @@ export function create(options = {}) {
       still('land', P.land),
     ]
     if (P.snowing) {
+      // the flakes by how fast they fall and by which way they are stepping, so each
+      // layer sways as one
       for (let speed = 1; speed <= 2; speed++) {
-        let d = ''
-        for (let k = 0; k < FLAKES.length; k++) {
-          if (FLAKES[k][2] === speed) {
-            d += block(FLAKES[k][0], FLAKES[k][1], 1, 1)
+        for (let sway = 0; sway < 4; sway++) {
+          let d = ''
+          for (let k = 0; k < FLAKES.length; k++) {
+            if (FLAKES[k][2] === speed && k % 4 === sway) {
+              d += block(FLAKES[k][0], FLAKES[k][1], 1, 1)
+            }
           }
+          const layer = moving(`snow-${speed}-${sway}`, `<g opacity="${P.snowing.toFixed(2)}"><path class="sn" d="${d}"/></g>`, W, 144, 0, turn(Math.floor(u) * speed, 144), 0, pace * speed)
+          // a flake falls its `speed` in units for each whole step of motion
+          layer.y = turn(u * speed, 144)
+          layer.sway = sway
+          layer.fall = speed
+          out.push(layer)
         }
-        out.push(
-          moving(`snow-${speed}`, `<g opacity="${P.snowing.toFixed(2)}"><path class="sn" d="${d}"/></g>`, W, 144, 0, turn(u * speed, 144), 0, pace * speed)
-        )
       }
     }
     if (P.leaffall) {

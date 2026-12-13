@@ -70,12 +70,23 @@ for (const month of [0, 3, 6, 9]) {
   const set = fast.layers(new Date(2026, month, 10, 22, 15, 20).getTime())
   ok(`layers ${month}`, set.layers.length >= 9 && set.layers.every(l => l.svg.startsWith('<svg') && !/NaN|undefined/.test(l.svg + l.x + l.y + l.vx + l.vy)))
   ok(`layer order ${month}`, set.layers.slice(0, 9).map(l => l.id).join() === 'sky,clouds-far,ridge-1,clouds-near,ridge-2,mist-far,ridge-4,mist-near,land')
-  ok(`snow layers ${month}`, (month === 0) === set.layers.some(l => l.id === 'snow-1'))
+  ok(`snow layers ${month}`, (month === 0) === set.layers.some(l => l.id === 'snow-1-0'))
 }
 const one = fast.layers(late)
 const two = fast.layers(late + 1000)
 const near = l => l.layers.find(x => x.id === 'clouds-near')
 ok('a layer is where its speed says a second on', Math.abs(near(one).x + near(one).vx - near(two).x) < 0.01)
+const placed = core.place(near(one), late + 1000)
+ok('place agrees with the next call', placed.x === Math.floor(near(two).x) && placed.y === 0)
+const winter = fast.layers(new Date(2026, 0, 10, 9, 5, 30).getTime())
+const flake = winter.layers.find(l => l.id === 'snow-1-1')
+const swings = new Set()
+for (let i = 0; i < 16; i++) {
+  const at = core.place(flake, winter.at + i * 500)
+  ok(`snow on whole units ${i}`, Number.isInteger(at.x) && Number.isInteger(at.y))
+  swings.add(at.x)
+}
+ok('snow sways a unit either way', swings.has(-1) && swings.has(0) && swings.has(1))
 ok('inline layers', core.create({ seed: 1, styles: 'inline' }).layers(late).layers.every(l => !/<style|class=/.test(l.svg)))
 
 const cases = []

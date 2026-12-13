@@ -46,13 +46,14 @@ A host that draws many frames a second should not ask for a whole picture each f
 ```js
 const scene = create({ motionSpeed: 30 })
 const { layers } = scene.layers(Date.now()) // about once a second
+// every frame, for each layer that moves: place(layer, Date.now()) -> { x, y }
 // each: { id, key, svg, width, height, x, y, vx, vy, repeatX, repeatY }
 ```
 
 - Draw each layer's `svg` as an image, scaled like the whole picture (same units, no smoothing), in order.
-- A layer with `vx` or `vy` moves: each frame put it at `x + vx * seconds`, `y + vy * seconds`, counting seconds from the call, and repeat it every `width` across (`repeatX`) or `height` down (`repeatY`) so it fills the picture. These are the two cloud layers, the two mist layers and, in winter, two of falling snow.
+- A layer with `vx` or `vy` moves. Each frame, ask `place(layer, Date.now())` for its `{ x, y }` and draw it there, repeated every `width` across (`repeatX`) or `height` down (`repeatY`) so it fills the picture. `place` keeps every layer on whole units, as the rest of the picture is, and gives falling snow its step to the side and back; do not slide layers by `vx` and `vy` yourself, or they drift off the pixel grid. These are the two cloud layers, the two mist layers and, in winter, eight of falling snow.
 - Ask again about once a second. A layer's image need only be made again when its `key` changes: most change once a minute, and the sky (twinkle), fireflies and falling leaves once per unit of motion.
-- Put back together at any moment, the layers are the picture `scene()` draws, except that snow falls straight in layers and sways a unit in whole pictures.
+- Put back together with `place`, the layers are the picture `scene()` draws at that moment, but for snowflakes in the bottom few rows, which the whole picture leaves out.
 
 ## What the SVG uses
 

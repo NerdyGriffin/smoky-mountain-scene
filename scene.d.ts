@@ -69,6 +69,14 @@ export type Layer = {
   /** It repeats every `width` across, or every `height` down, to fill the picture. */
   repeatX: boolean
   repeatY: boolean
+  /** On a moving layer, what `place` works from: the moment and the motion reached. */
+  at?: number
+  motion?: number
+  pace?: number
+  /** On falling snow: where in its step to the side and back this layer is. */
+  sway?: number
+  /** On falling snow: units it falls for each step of motion. */
+  fall?: number
 }
 
 export type Layers = {
@@ -110,6 +118,11 @@ export declare function draw(key: string): Drawn | null
 export declare function frame(epochMs: number): Frame
 /** The picture for a moment in layers, for a host that animates between pictures. */
 export declare function layers(epochMs: number): Layers
+/**
+ * Where a layer is at a moment, in the picture's units, wrapped into its repeat: on
+ * whole units, with the snow's step to the side and back, unless `smooth`.
+ */
+export declare function place(layer: Layer, epochMs: number, smooth?: boolean): { x: number; y: number }
 /** The key of the picture for a moment by the local clock. */
 export declare function keyAt(epochMs: number, hemisphere?: Hemisphere): string
 /** When the picture next changes: the start of the next minute. */
