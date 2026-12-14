@@ -41,18 +41,22 @@ Also exported: `VERSION`, `WIDTH`, `HEIGHT`, `keyAt`, `nextAt`, `draw`, `describ
 
 ## Animating it
 
-A host that draws many frames a second should not ask for a whole picture each frame. `layers(epochMs)` gives the same picture as a stack of layers, back to front:
+A host that draws many frames a second should not ask for a whole picture each frame. `layers(epochMs)` gives the same picture as a stack of layers, back to front, and `place(layer, epochMs)` says how each is drawn at any moment:
 
 ```js
+import { create, place } from './scene.js'
+
 const scene = create({ motionSpeed: 30 })
-const { layers } = scene.layers(Date.now()) // about once a second
-// every frame, for each layer that moves: place(layer, Date.now()) -> { x, y }
-// each: { id, key, svg, width, height, x, y, vx, vy, repeatX, repeatY }
+let set = scene.layers(Date.now())          // again at set.nextAt, the next minute
+// every frame, for every layer:
+const { x, y, opacity } = place(layer, Date.now())
 ```
 
-- Draw each layer's `svg` as an image, scaled like the whole picture (same units, no smoothing), in order.
-- A layer with `vx` or `vy` moves. Each frame, ask `place(layer, Date.now())` for its `{ x, y }` and draw it there, repeated every `width` across (`repeatX`) or `height` down (`repeatY`) so it fills the picture. `place` keeps every layer on whole units, as the rest of the picture is, and gives falling snow its step to the side and back; do not slide layers by `vx` and `vy` yourself, or they drift off the pixel grid. These are the two cloud layers, the two mist layers and, in winter, eight of falling snow.
-- Ask again about once a second. A layer's image need only be made again when its `key` changes: most change once a minute, and the sky (twinkle), fireflies and falling leaves once per unit of motion.
+- Make an image from each layer's `svg` at its own size, `width` by `height` units, and scale it up like the whole picture with no smoothing. Draw the layers in order.
+- Every frame, draw each layer at the `x`, `y` that `place` gives (in units) with that `opacity`, repeated every `width` across where `repeatX` and every `height` down where `repeatY`. Do not move layers yourself.
+- Everything that moves or flickers does it in `place`, on one beat (a step of motion, two seconds at `motionSpeed: 30`): clouds and mist slide, snow falls and sways, leaves and petals fall, sets of stars dim, sets of fireflies light, the smoke's four pictures show in turn, the lamp wavers, and now and then a shooting star shows. All of it stays on whole units.
+- Ask for the layers again at `nextAt`, the start of each minute, when the light, sun, moon and stars move. An image need only be made again when its layer's `key` has changed. Asking more often is harmless but not needed.
+- There can be about sixty layers: a dozen sets of stars, eight of snow, eight of fireflies, and a one-unit layer for each falling leaf or petal. At their own size they are small.
 - Put back together with `place`, the layers are the picture `scene()` draws at that moment, but for snowflakes in the bottom few rows, which the whole picture leaves out.
 
 ## What the SVG uses

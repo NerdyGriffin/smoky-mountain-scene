@@ -66,11 +66,26 @@ for (let i = 0; i < 3600; i += 11) {
   }
 }
 // layers
+const ids = set => set.layers.map(l => l.id.replace(/-\d+(-\d+)?$/, '')).filter((id, i, all) => all.indexOf(id) === i).join()
 for (const month of [0, 3, 6, 9]) {
   const set = fast.layers(new Date(2026, month, 10, 22, 15, 20).getTime())
-  ok(`layers ${month}`, set.layers.length >= 9 && set.layers.every(l => l.svg.startsWith('<svg') && !/NaN|undefined/.test(l.svg + l.x + l.y + l.vx + l.vy)))
-  ok(`layer order ${month}`, set.layers.slice(0, 9).map(l => l.id).join() === 'sky,clouds-far,ridge-1,clouds-near,ridge-2,mist-far,ridge-4,mist-near,land')
+  ok(`layers ${month}`, set.layers.every(l => l.svg.startsWith('<svg') && !/NaN|undefined/.test(l.svg + JSON.stringify(l))))
+  ok(`layer order ${month}`, ids(set).startsWith('sky,stars,shooting-star,sun-moon,clouds-far,ridge,clouds-near,mist-far,mist-near,land-back,smoke,cabin,lamp,land-front'))
   ok(`snow layers ${month}`, (month === 0) === set.layers.some(l => l.id === 'snow-1-0'))
+  ok(`leaf layers ${month}`, (month === 9) === set.layers.some(l => l.id === 'leaf-0') && (month === 3) === set.layers.some(l => l.id === 'petal-0'))
+  ok(`asks again on the minute ${month}`, set.nextAt % 60000 === 0 && set.nextAt > set.at)
+  // every layer changes only on the beat, and all on the same one
+  const beat = 2000
+  const start = Math.ceil(set.at / beat) * beat
+  for (const l of set.layers) {
+    const a = JSON.stringify(core.place(l, start + 10))
+    const b = JSON.stringify(core.place(l, start + beat - 10))
+    if (a !== b) {
+      ok(`${l.id} holds between beats ${month}`, false)
+    }
+    const at = core.place(l, start + 700)
+    ok(`${l.id} on whole units ${month}`, Number.isInteger(at.x) && Number.isInteger(at.y) && at.opacity >= 0 && at.opacity <= 1)
+  }
 }
 const one = fast.layers(late)
 const two = fast.layers(late + 1000)
@@ -82,11 +97,22 @@ const winter = fast.layers(new Date(2026, 0, 10, 9, 5, 30).getTime())
 const flake = winter.layers.find(l => l.id === 'snow-1-1')
 const swings = new Set()
 for (let i = 0; i < 16; i++) {
-  const at = core.place(flake, winter.at + i * 500)
-  ok(`snow on whole units ${i}`, Number.isInteger(at.x) && Number.isInteger(at.y))
-  swings.add(at.x)
+  swings.add(core.place(flake, winter.at + i * 500).x)
 }
 ok('snow sways a unit either way', swings.has(-1) && swings.has(0) && swings.has(1))
+const night = fast.layers(new Date(2026, 6, 10, 23, 30, 0).getTime())
+const seen = id => {
+  const l = night.layers.find(x => x.id === id)
+  const all = new Set()
+  for (let i = 0; i < 400; i++) {
+    all.add(core.place(l, night.at + i * 2000).opacity)
+  }
+  return all
+}
+ok('stars twinkle', seen('stars-0').size === 2 && seen('stars-0').has(1))
+ok('fireflies light and go out', seen('fireflies-0').has(0) && seen('fireflies-0').has(1))
+ok('the lamp wavers', seen('lamp').size > 5)
+ok('one smoke picture shows at a time', [0, 1, 2, 3].map(k => core.place(night.layers.find(x => x.id === 'smoke-' + k), night.at + 5000).opacity).join('').replace(/0/g, '') === '1')
 ok('inline layers', core.create({ seed: 1, styles: 'inline' }).layers(late).layers.every(l => !/<style|class=/.test(l.svg)))
 
 const cases = []

@@ -14,7 +14,7 @@
 // a scene with its own seed, hemisphere or way of writing colors.
 
 /** This file's version, the same wherever it has been copied. */
-export const VERSION = '0.9.1'
+export const VERSION = '0.10.0'
 
 const W = 534
 /** The picture's size in its own units: hosts scale it up without smoothing. */
@@ -633,16 +633,47 @@ export function describe(minutes, phase, season) {
 // the step to one side and back that falling things take, one for each step they fall
 const SWAY = [0, 1, 0, -1]
 
+// A number from 0 to 1 that is fixed for a scene's seed, a step and a purpose (`salt`):
+// the dice for whatever changes from one step to the next.
+function dice(seed, step, salt) {
+  let h = (step * 73856093) ^ (salt * 19349663) ^ seed
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995)
+  h ^= h >>> 15
+  return (h >>> 0) / 4294967296
+}
+
+// Now and then, for one step, a shooting star: where it starts, or nothing. It keeps
+// clear of the moon at `mx`, `my`.
+function streak(seed, step, mx, my) {
+  if (dice(seed, step, 9001) >= 1 / 180) {
+    return null
+  }
+  const sx = Math.round(20 + dice(seed, step, 9002) * (W - 60))
+  const sy = Math.round(6 + dice(seed, step, 9003) * 30)
+  return Math.abs(sx - mx) > 20 || Math.abs(sy - my) > 20 ? [sx, sy] : null
+}
+
+// the stars twinkle, and the fireflies light, in this many sets, each set as one
+const STAR_SETS = 12
+const FLY_SETS = 8
+
 /**
- * Where a layer from `layers()` is at a moment: `{ x, y }` in the picture's units, for
- * its top left corner, already wrapped into its repeat. It stays on whole units, as
- * everything in the picture does, and falling snow takes its step to the side and
- * back; pass `smooth` to slide by fractions instead.
+ * How a layer from `layers()` is drawn at a moment: `{ x, y, opacity }`, its top left
+ * corner in the picture's units, already wrapped into its repeat, and how strongly it
+ * shows. Everything that moves or flickers does so on one beat, the step of motion:
+ * clouds, mist and snow stay on whole units, snow and leaves take their step to the
+ * side and back, stars dim, fireflies light, the smoke climbs and the lamp wavers.
+ * Pass `smooth` to slide clouds, mist and snow by fractions instead.
  */
 export function place(layer, epochMs, smooth) {
+  if (typeof layer.at !== 'number') {
+    return { x: layer.x, y: layer.y, opacity: 1 }
+  }
   const dt = (epochMs - layer.at) / 1000
+  const tick = Math.floor(layer.motion + layer.pace * dt + 1e-6)
   let x = layer.x + layer.vx * dt
   let y = layer.y + layer.vy * dt
+  let opacity = 1
   if (!smooth) {
     // a whole unit for each one fully travelled, whichever way it goes
     x = layer.vx < 0 ? Math.ceil(x - 1e-6) : Math.floor(x + 1e-6)
@@ -654,15 +685,34 @@ export function place(layer, epochMs, smooth) {
   if (layer.repeatY) {
     y = ((y % layer.height) + layer.height) % layer.height
   }
-  if (typeof layer.sway === 'number') {
-    // snow: a step to the side or back with each step it falls
-    const tick = Math.floor(layer.motion + layer.pace * dt + 1e-6)
+  const does = layer.does
+  if (does === 'snow') {
+    // a step to the side or back with each step it falls
     x += SWAY[(tick + layer.sway) % 4]
     if (!smooth) {
       y = (tick * layer.fall) % layer.height
     }
+  } else if (does === 'fall') {
+    // a leaf or petal: down from its tree to the ground, then from the top again
+    x = layer.x + SWAY[(tick + layer.sway) % 4]
+    y = layer.y + ((layer.start + tick) % layer.span)
+  } else if (does === 'blink') {
+    // a set of stars dimming, or of fireflies lighting: `chance` of `on`, else `off`
+    opacity = dice(layer.seed, tick, layer.salt) < layer.chance ? layer.on : layer.off
+  } else if (does === 'turn') {
+    // one of several pictures shown in turn, as the smoke's are
+    opacity = tick % layer.of === layer.turn ? 1 : 0
+  } else if (does === 'waver') {
+    opacity = layer.glow * (0.8 + 0.4 * dice(layer.seed, tick, layer.salt))
+  } else if (does === 'streak') {
+    const from = streak(layer.seed, tick, layer.mx, layer.my)
+    opacity = from ? 1 : 0
+    if (from) {
+      x = from[0]
+      y = from[1]
+    }
   }
-  return { x, y }
+  return { x, y, opacity }
 }
 
 // ---- one scene: its seed, its land, and the pictures drawn from them ----
@@ -689,12 +739,7 @@ export function create(options = {}) {
 
   // A number from 0 to 1 that is fixed for a minute and a purpose (`salt`), and differs
   // from load to load: the dice for whatever changes from one minute to the next.
-  function pick(minute, salt) {
-    let h = (minute * 73856093) ^ (salt * 19349663) ^ SEED
-    h = Math.imul(h ^ (h >>> 13), 0x5bd1e995)
-    h ^= h >>> 15
-    return (h >>> 0) / 4294967296
-  }
+  const pick = (step, salt) => dice(SEED, step, salt)
 
   // ---- the parts that do not depend on the time, built once ----
 
@@ -1082,6 +1127,10 @@ export function create(options = {}) {
     // 6:00 and 18:00, so none shows at sunrise or sunset.
     const starlight = Math.max(0, (dark - STARS_OUT) / (1 - STARS_OUT))
     let stars = ''
+    const starSets = []
+    for (let g = 0; g < STAR_SETS; g++) {
+      starSets.push('')
+    }
     if (starlight > 0.02) {
       const paths = ['', '', '']
       const dimmed = ['', '', '']
@@ -1095,19 +1144,19 @@ export function create(options = {}) {
         const dx = sx - x
         const dy = sy - y
         if (!moonAt || dx * dx + dy * dy > 72) {
-          // about one in eight is drawn fainter each minute: a twinkle
-          const set = pick(tick, k) < 0.125 ? dimmed : paths
-          set[k % 3] += block(sx, sy, 1, 1)
+          starSets[k % STAR_SETS] += block(sx, sy, 1, 1)
         }
       }
-      // now and then on a dark night, for one minute, a shooting star
-      if (dark > 0.9 && pick(tick, 9001) < 1 / 180) {
-        const sx = Math.round(20 + pick(tick, 9002) * (W - 60))
-        const sy = Math.round(6 + pick(tick, 9003) * 30)
-        if (Math.abs(sx - x) > 20 || Math.abs(sy - y) > 20) {
-          for (let n = 0; n < 6; n++) {
-            paths[0] += block(sx + n, sy + (n >> 1), 1, 1)
-          }
+      // about one set in eight is drawn fainter each step: a twinkle
+      for (let g = 0; g < STAR_SETS; g++) {
+        const set = pick(tick, 7000 + g) < 0.125 ? dimmed : paths
+        set[g % 3] += starSets[g]
+      }
+      // now and then on a dark night, for one step, a shooting star
+      const shot = dark > 0.9 ? streak(SEED, tick, x, y) : null
+      if (shot) {
+        for (let n = 0; n < 6; n++) {
+          paths[0] += block(shot[0] + n, shot[1] + (n >> 1), 1, 1)
         }
       }
       stars = `<g opacity="${starlight.toFixed(2)}">` + paths.map((d, k) => `<path fill="${STAR_TINTS[k]}" d="${d}"/>`).join('') +
@@ -1115,10 +1164,9 @@ export function create(options = {}) {
         dimmed.map((d, k) => `<path fill="${STAR_TINTS[k]}" d="${d}"/>`).join('') +
         `</g></g>`
     }
-    const lamp =
-      dark > 0.05
-        ? `<rect fill="#ffb347" opacity="${(0.3 * dark * (0.8 + 0.4 * pick(slow, 9004))).toFixed(2)}" x="${CABIN - 1}" y="${CB - 8}" width="7" height="7"/>`
-        : ''
+    const lampGlow = dark > 0.05 ? 0.3 * dark : 0
+    const lampAt = opacity => `<rect fill="#ffb347" opacity="${opacity}" x="${CABIN - 1}" y="${CB - 8}" width="7" height="7"/>`
+    const lamp = lampGlow ? lampAt((lampGlow * (0.8 + 0.4 * pick(slow, 9004))).toFixed(2)) : ''
 
     // each season's own details, as strong as the season is, dimmed by the dark
     const dim = 1 - 0.7 * dark
@@ -1129,7 +1177,8 @@ export function create(options = {}) {
     const flowers = show(weights[SPRING] * dim, FLOWERS)
     const snow = show(weights[WINTER], `<path class="sn" d="${SNOW}"/>`)
     const roofSnow = show(weights[WINTER], `<path class="sn" d="${SNOW_ROOF}"/>`)
-    const smoke = smokeAt(slow % 1440, 1, 4, 0.14) + show(weights[WINTER], smokeAt(slow % 1440, 5, 6, 0.1))
+    const smokeFor = step => smokeAt(step, 1, 4, 0.14) + show(weights[WINTER], smokeAt(step, 5, 6, 0.1))
+    const smoke = smokeFor(slow % 1440)
 
     // what is in the air: snow, or a few leaves or petals
     // Part way into a step the flakes are slid on by that part of their fall, the fast
@@ -1187,15 +1236,24 @@ export function create(options = {}) {
 
     // fireflies are for warm nights: all of them in summer, some in spring, few in autumn
     const warmth = weights[SUMMER] + 0.4 * weights[SPRING] + 0.2 * weights[AUTUMN]
+    // they light a set at a time, half the sets each step
+    const flySets = []
+    for (let g = 0; g < FLY_SETS; g++) {
+      flySets.push('')
+    }
     let glow = ''
     if (dark > 0.3 && warmth > 0.02) {
       for (let k = 0; k < FLIES.length; k++) {
-        if (pick(tick, 5000 + k) < 0.5) {
-          glow += block(FLIES[k][0], FLIES[k][1], 1, 1)
+        flySets[k % FLY_SETS] += block(FLIES[k][0], FLIES[k][1], 1, 1)
+      }
+      for (let g = 0; g < FLY_SETS; g++) {
+        if (pick(tick, 5000 + g) < 0.5) {
+          glow += flySets[g]
         }
       }
     }
-    const flies = dark > 0.3 ? show(dark * warmth, `<path fill="#d8f26a" d="${glow}"/>`) : ''
+    const flyLight = dark > 0.3 && dark * warmth > 0.02 ? dark * warmth : 0
+    const flies = flyLight ? show(flyLight, `<path fill="#d8f26a" d="${glow}"/>`) : ''
 
     const window_ = `<rect class="wn" x="${CABIN + 1}" y="${CB - 6}" width="3" height="3"/>`
     // the picture back to front, in the pieces a host that animates draws apart
@@ -1203,12 +1261,30 @@ export function create(options = {}) {
       css,
       attrs,
       sky: SKY + stars + sky,
+      backdrop: SKY,
+      orbs: sky,
+      starSets,
+      starlight: starlight > 0.02 ? starlight : 0,
+      shooting: starlight > 0.02 && dark > 0.9,
+      moon: [x, y],
       ridge1: RIDGE_1,
       ridge23: RIDGE_23,
       ridge4: RIDGE_4 + farLeaves,
       land: RIDGE_5 + leaves + blossom + LAND_NEAR + snow + hardwoods + smoke + CABIN_PARTS + roofSnow + lamp + window_ + LAND_FRONT + flowers,
+      landBack: RIDGE_5 + leaves + blossom + LAND_NEAR + snow + hardwoods,
+      smokeFor,
+      cabin: CABIN_PARTS + roofSnow,
+      lampGlow,
+      lamp: lampGlow ? lampAt(1) : '',
+      landFront: window_ + LAND_FRONT + flowers,
       leaffall,
+      fallers: [
+        [weights[AUTUMN] > 0.02 ? weights[AUTUMN] * dim : 0, LEAF_TINTS],
+        [weights[SPRING] > 0.02 ? weights[SPRING] * dim : 0, PETAL_TINTS],
+      ],
       flies,
+      flySets,
+      flyLight,
       snowing: weights[WINTER] > 0.02 ? weights[WINTER] * 0.9 : 0,
       tick,
     }
@@ -1271,11 +1347,11 @@ export function create(options = {}) {
     return made
   }
 
-  // The same picture in layers, back to front, for a host that animates: it draws each
-  // as an image scaled like the whole, and between calls slides the moving ones itself,
-  // from `x`, `y` at `at` by `vx`, `vy` units a second, repeating every `width` or
-  // `height` where `repeatX` or `repeatY` says so. A layer's image need only be made
-  // again when its `key` changes.
+  // The same picture in layers, back to front, for a host that animates. It draws each
+  // as an image scaled like the whole, and every frame asks `place(layer, now)` where a
+  // layer that has an `at` is and how strongly it shows. Nothing in a layer's image
+  // changes with the motion, so the layers need only be asked for again when the minute
+  // changes, and an image made again when its `key` does.
   function layers(epochMs) {
     const now = new Date(epochMs)
     const seconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000
@@ -1285,21 +1361,20 @@ export function create(options = {}) {
     const phase = +made[3] / PHASE_STEPS
     const season = +made[4] / SEASON_STEPS
     const u = motionAt(seconds)
-    // whole steps only: the sliding between them is the host's
-    scene(minutes, phase, season, Math.floor(u), true)
+    scene(minutes, phase, season, Math.floor(u))
     const P = lastParts
     const pace = SPEED / 60
-    const wrap = (body, w, h) =>
+    const wrap = (body, w, h, box) =>
       styled(
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges"><style>${P.css}</style>${body}</svg>`,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box || `0 0 ${w} ${h}`}" shape-rendering="crispEdges"><style>${P.css}</style>${body}</svg>`,
         P.attrs
       )
-    const still = (id, body, ticking) => ({
+    const layer = (id, body, w = W, h = H, box) => ({
       id,
-      key: `${id}:${key}${ticking ? ':' + P.tick : ''}`,
-      svg: wrap(body, W, H),
-      width: W,
-      height: H,
+      key: `${id}:${key}`,
+      svg: wrap(body, w, h, box),
+      width: w,
+      height: h,
       x: 0,
       y: 0,
       vx: 0,
@@ -1307,34 +1382,56 @@ export function create(options = {}) {
       repeatX: false,
       repeatY: false,
     })
-    const moving = (id, body, w, h, x, y, vx, vy) => ({
-      id,
-      at: epochMs,
-      motion: u,
-      pace,
-      key: `${id}:${key}`,
-      svg: wrap(body, w, h),
-      width: w,
-      height: h,
-      x: +x.toFixed(3),
-      y: +y.toFixed(3),
-      vx,
-      vy,
-      repeatX: vx !== 0,
-      repeatY: vy !== 0,
-    })
+    // a layer that `place` moves or lights: what it does, and what that needs
+    const live = (made_, does, more) =>
+      Object.assign(made_, { at: epochMs, motion: u, pace, seed: SEED, does }, more)
     const turn = (n, loop) => ((n % loop) + loop) % loop
-    const out = [
-      still('sky', P.sky, true),
-      moving('clouds-far', drift(FAR, 0), CLOUD_LOOP, H, turn(u / 2, CLOUD_LOOP), 0, pace / 2, 0),
-      still('ridge-1', P.ridge1),
-      moving('clouds-near', drift(NEAR, 0), CLOUD_LOOP, H, turn(u, CLOUD_LOOP), 0, pace, 0),
-      still('ridge-2', P.ridge23),
-      moving('mist-far', `<path class="mi" d="${MIST_A}"/>`, CORE, H, turn(u / 3, CORE), 0, pace / 3, 0),
-      still('ridge-4', P.ridge4),
-      moving('mist-near', `<path class="mi" d="${MIST_B}"/>`, CORE, H, turn(-u / 3, CORE), 0, -pace / 3, 0),
-      still('land', P.land),
-    ]
+    const sliding = (id, body, w, h, x, y, vx, vy) =>
+      live(layer(id, body, w, h), 'slide', { x: +x.toFixed(3), y: +y.toFixed(3), vx, vy, repeatX: vx !== 0, repeatY: vy !== 0 })
+    const faded = (opacity, body) => `<g opacity="${opacity.toFixed(2)}">${body}</g>`
+
+    const out = [layer('sky', P.backdrop)]
+    if (P.starlight) {
+      for (let g = 0; g < STAR_SETS; g++) {
+        if (P.starSets[g]) {
+          out.push(
+            live(layer(`stars-${g}`, faded(P.starlight, `<path fill="${STAR_TINTS[g % 3]}" d="${P.starSets[g]}"/>`)), 'blink', {
+              salt: 7000 + g,
+              chance: 0.125,
+              on: TWINKLE,
+              off: 1,
+            })
+          )
+        }
+      }
+      if (P.shooting) {
+        let d = ''
+        for (let n = 0; n < 6; n++) {
+          d += block(n, n >> 1, 1, 1)
+        }
+        out.push(live(layer('shooting-star', faded(P.starlight, `<path fill="${STAR_TINTS[0]}" d="${d}"/>`), 6, 3), 'streak', { mx: P.moon[0], my: P.moon[1] }))
+      }
+    }
+    out.push(
+      layer('sun-moon', P.orbs),
+      sliding('clouds-far', drift(FAR, 0), CLOUD_LOOP, H, turn(u / 2, CLOUD_LOOP), 0, pace / 2, 0),
+      layer('ridge-1', P.ridge1),
+      sliding('clouds-near', drift(NEAR, 0), CLOUD_LOOP, H, turn(u, CLOUD_LOOP), 0, pace, 0),
+      layer('ridge-2', P.ridge23),
+      sliding('mist-far', `<path class="mi" d="${MIST_A}"/>`, CORE, H, turn(u / 3, CORE), 0, pace / 3, 0),
+      layer('ridge-4', P.ridge4),
+      sliding('mist-near', `<path class="mi" d="${MIST_B}"/>`, CORE, H, turn(-u / 3, CORE), 0, -pace / 3, 0),
+      layer('land-back', P.landBack)
+    )
+    // the smoke's four pictures, shown in turn
+    for (let step = 0; step < 4; step++) {
+      out.push(live(layer(`smoke-${step}`, P.smokeFor(step)), 'turn', { turn: step, of: 4 }))
+    }
+    out.push(layer('cabin', P.cabin))
+    if (P.lampGlow) {
+      out.push(live(layer('lamp', P.lamp), 'waver', { glow: P.lampGlow, salt: 9004 }))
+    }
+    out.push(layer('land-front', P.landFront))
     if (P.snowing) {
       // the flakes by how fast they fall and by which way they are stepping, so each
       // layer sways as one
@@ -1346,22 +1443,32 @@ export function create(options = {}) {
               d += block(FLAKES[k][0], FLAKES[k][1], 1, 1)
             }
           }
-          const layer = moving(`snow-${speed}-${sway}`, `<g opacity="${P.snowing.toFixed(2)}"><path class="sn" d="${d}"/></g>`, W, 144, 0, turn(Math.floor(u) * speed, 144), 0, pace * speed)
-          // a flake falls its `speed` in units for each whole step of motion
-          layer.y = turn(u * speed, 144)
-          layer.sway = sway
-          layer.fall = speed
-          out.push(layer)
+          const snow = sliding(`snow-${speed}-${sway}`, faded(P.snowing, `<path class="sn" d="${d}"/>`), W, 144, 0, turn(u * speed, 144), 0, pace * speed)
+          out.push(Object.assign(snow, { does: 'snow', sway, fall: speed }))
         }
       }
     }
-    if (P.leaffall) {
-      out.push(still('falling', P.leaffall, true))
+    // each leaf or petal is a layer of its own, one unit square
+    for (let kind = 0; kind < P.fallers.length; kind++) {
+      const [weight, tints] = P.fallers[kind]
+      if (weight) {
+        for (let k = 0; k < DRIFTERS.length; k++) {
+          const body = `<rect fill="${tints[k % tints.length]}" opacity="${weight.toFixed(2)}" width="1" height="1"/>`
+          out.push(
+            live(layer(`${kind ? 'petal' : 'leaf'}-${k}`, body, 1, 1), 'fall', { x: DRIFTERS[k][0], y: DRIFTERS[k][1], span: DRIFTERS[k][2], start: DRIFTERS[k][3], sway: k })
+          )
+        }
+      }
     }
-    if (P.flies) {
-      out.push(still('fireflies', P.flies, true))
+    if (P.flyLight) {
+      for (let g = 0; g < FLY_SETS; g++) {
+        if (P.flySets[g]) {
+          out.push(live(layer(`fireflies-${g}`, faded(P.flyLight, `<path fill="#d8f26a" d="${P.flySets[g]}"/>`)), 'blink', { salt: 5000 + g, chance: 0.5, on: 1, off: 0 }))
+        }
+      }
     }
-    return { key, at: epochMs, width: W, height: H, description: describe(minutes, phase, season), layers: out }
+    // when to ask for the layers again: the next minute, when the light and the sky move
+    return { key, at: epochMs, nextAt: nextAt(epochMs), width: W, height: H, description: describe(minutes, phase, season), layers: out }
   }
 
   return {

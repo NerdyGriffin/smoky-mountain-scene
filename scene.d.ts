@@ -69,14 +69,13 @@ export type Layer = {
   /** It repeats every `width` across, or every `height` down, to fill the picture. */
   repeatX: boolean
   repeatY: boolean
-  /** On a moving layer, what `place` works from: the moment and the motion reached. */
+  /**
+   * On a layer that moves or flickers: the moment its numbers are for. Such a layer
+   * carries more that `place` reads (what it does, the motion reached, the seed); a
+   * host need only pass the layer to `place`.
+   */
   at?: number
-  motion?: number
-  pace?: number
-  /** On falling snow: where in its step to the side and back this layer is. */
-  sway?: number
-  /** On falling snow: units it falls for each step of motion. */
-  fall?: number
+  [more: string]: unknown
 }
 
 export type Layers = {
@@ -84,6 +83,8 @@ export type Layers = {
   key: string
   /** The moment asked for, which the layers' positions are for. */
   at: number
+  /** When to ask for the layers again: the start of the next minute. */
+  nextAt: number
   width: number
   height: number
   description: string
@@ -119,10 +120,12 @@ export declare function frame(epochMs: number): Frame
 /** The picture for a moment in layers, for a host that animates between pictures. */
 export declare function layers(epochMs: number): Layers
 /**
- * Where a layer is at a moment, in the picture's units, wrapped into its repeat: on
- * whole units, with the snow's step to the side and back, unless `smooth`.
+ * How a layer is drawn at a moment: its top left corner in the picture's units, wrapped
+ * into its repeat, and how strongly it shows. Everything changes on one beat, the step
+ * of motion, and stays on whole units; `smooth` slides clouds, mist and snow by
+ * fractions instead.
  */
-export declare function place(layer: Layer, epochMs: number, smooth?: boolean): { x: number; y: number }
+export declare function place(layer: Layer, epochMs: number, smooth?: boolean): { x: number; y: number; opacity: number }
 /** The key of the picture for a moment by the local clock. */
 export declare function keyAt(epochMs: number, hemisphere?: Hemisphere): string
 /** When the picture next changes: the start of the next minute. */
