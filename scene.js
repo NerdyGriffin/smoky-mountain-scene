@@ -14,7 +14,7 @@
 // a scene with its own seed, hemisphere or way of writing colors.
 
 /** This file's version, the same wherever it has been copied. */
-export const VERSION = '0.10.0'
+export const VERSION = '0.10.1'
 
 const W = 534
 /** The picture's size in its own units: hosts scale it up without smoothing. */
@@ -759,7 +759,7 @@ export function create(options = {}) {
   const STAR_TINTS = ['#ffffff', '#dfe6ff', '#fff2c8']
   const STAR_REACH = 280
   // how bright a twinkling star is drawn for its minute, against 1 for the rest
-  const TWINKLE = 0.55
+  const TWINKLE = 0.75
   // how dark it still is when the last star goes out: the darkness of the 6:00 look
   const STARS_OUT = 0.15
   const ARC_TOP = 62
