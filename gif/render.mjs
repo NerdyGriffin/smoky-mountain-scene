@@ -117,7 +117,7 @@ function sheet(frames, first) {
       .replace(/\.([a-z0-9]+)\{/g, `.${name} .$1{`)
       .replace('<svg ', `<svg class="${name}" x="${x}" y="${y}" width="${FW}" height="${FH}" `)
     out +=
-      `<rect x="${x + 8}" y="${y + FH - 30}" width="${Math.round(frame.label.length * 7.4 + 18)}" height="22" fill="#000" opacity="0.5"/>` +
+      `<rect x="${x + 8}" y="${y + FH - 30}" width="${Math.round(frame.label.length * 8.2 + 18)}" height="22" fill="#000" opacity="0.5"/>` +
       `<text x="${x + 16}" y="${y + FH - 14}" font-family="Segoe UI, DejaVu Sans, sans-serif" font-size="14" fill="#fff" shape-rendering="auto">${frame.label}</text>`
   })
   return out + '</svg>'
@@ -192,7 +192,8 @@ function shoot(frames, chrome, work) {
     fs.writeFileSync(svg, sheet(some, first))
     execFileSync(
       chrome,
-      ['--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${width},${height}`, `--screenshot=${png}`, pathToFileURL(svg).href],
+      // grey text edges, not colored ones: far fewer colors for the GIF to hold
+      ['--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--disable-lcd-text', '--force-device-scale-factor=1', `--window-size=${width},${height}`, `--screenshot=${png}`, pathToFileURL(svg).href],
       { stdio: 'pipe' }
     )
     const image = readPng(png)
