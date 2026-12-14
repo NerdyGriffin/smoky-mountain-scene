@@ -47,7 +47,7 @@ function eightDays() {
       const minutes = (360 + elapsed) % 1440
       const season = (from + (turning ? Math.min(1, elapsed / 720) : 0)) % 4
       const name = turning && elapsed < 720 ? `${SEASONS[from % 4]} → ${SEASONS[(from + 1) % 4]}` : SEASONS[Math.round(season) % 4]
-      frames.push({ minutes, phase: ((day + 1) / 8) % 1, season, label: `${name} · ${clock(minutes)}` })
+      frames.push({ minutes, phase: ((day + 1) / 8) % 1, season, label: `${clock(minutes)} · ${name}` })
     }
   }
   return frames
@@ -59,7 +59,7 @@ function byTheMinute() {
   for (const [season, start, phase] of [[1, 330, 0.3], [2, 1290, 0.5], [3, 870, 0.5], [0, 1050, 0.62]]) {
     for (let i = 0; i < 50; i++) {
       const minutes = (start + i) % 1440
-      frames.push({ minutes, phase, season, label: `${SEASONS[season]} · ${clock(minutes)}` })
+      frames.push({ minutes, phase, season, label: `${clock(minutes)} · ${SEASONS[season]}` })
     }
   }
   return frames
