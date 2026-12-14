@@ -100,6 +100,63 @@ function browser() {
   throw new Error('No Chrome or Edge found: set BROWSER to its path')
 }
 
+// ---- the labels ----
+
+// The letters a label needs, five wide and seven high, drawn as squares by this script:
+// a font of the system's would differ from one machine to the next, and its soft edges
+// add more colors than a GIF frame can hold.
+const GLYPHS = {
+  A: '.###. #...# #...# ##### #...# #...# #...#',
+  E: '##### #.... #.... ####. #.... #.... #####',
+  G: '.###. #...# #.... #.### #...# #...# .###.',
+  I: '##### ..#.. ..#.. ..#.. ..#.. ..#.. #####',
+  M: '#...# ##.## #.#.# #.#.# #...# #...# #...#',
+  N: '#...# ##..# #.#.# #..## #...# #...# #...#',
+  P: '####. #...# #...# ####. #.... #.... #....',
+  R: '####. #...# #...# ####. #.#.. #..#. #...#',
+  S: '.#### #.... #.... .###. ....# ....# ####.',
+  T: '##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#..',
+  U: '#...# #...# #...# #...# #...# #...# .###.',
+  W: '#...# #...# #...# #.#.# #.#.# ##.## #...#',
+  0: '.###. #...# #..## #.#.# ##..# #...# .###.',
+  1: '..#.. .##.. ..#.. ..#.. ..#.. ..#.. .###.',
+  2: '.###. #...# ....# ...#. ..#.. .#... #####',
+  3: '####. ....# ....# .###. ....# ....# ####.',
+  4: '...#. ..##. .#.#. #..#. ##### ...#. ...#.',
+  5: '##### #.... ####. ....# ....# #...# .###.',
+  6: '.###. #.... #.... ####. #...# #...# .###.',
+  7: '##### ....# ...#. ..#.. .#... .#... .#...',
+  8: '.###. #...# #...# .###. #...# #...# .###.',
+  9: '.###. #...# #...# .#### ....# ....# .###.',
+  ':': '. # # . # # .',
+  '·': '. . . # . . .',
+  '→': '..... ..#.. ...#. ##### ...#. ..#.. .....',
+  ' ': '.. .. .. .. .. .. ..',
+}
+// each square of a letter is this many pixels
+const DOT = 2
+
+// A label in a dark box, its top left corner at `x`, `y`.
+function label(text, x, y) {
+  let squares = ''
+  let at = 0
+  for (const char of text.toUpperCase()) {
+    const rows = (GLYPHS[char] || GLYPHS[' ']).split(' ')
+    rows.forEach((row, r) => {
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] === '#') {
+          squares += `M${x + 8 + (at + c) * DOT} ${y + 5 + r * DOT}h${DOT}v${DOT}h${-DOT}z`
+        }
+      }
+    })
+    at += rows[0].length + 1
+  }
+  return (
+    `<rect x="${x}" y="${y}" width="${(at - 1) * DOT + 16}" height="${7 * DOT + 10}" fill="#000" opacity="0.5"/>` +
+    `<path fill="#fff" d="${squares}"/>`
+  )
+}
+
 // ---- sheets of frames, and the pictures of them ----
 
 // One sheet as SVG. Each frame is the scene nested at its place; its style rules are
@@ -116,9 +173,7 @@ function sheet(frames, first) {
       .scene(frame.minutes, frame.phase, frame.season)
       .replace(/\.([a-z0-9]+)\{/g, `.${name} .$1{`)
       .replace('<svg ', `<svg class="${name}" x="${x}" y="${y}" width="${FW}" height="${FH}" `)
-    out +=
-      `<rect x="${x + 8}" y="${y + FH - 30}" width="${Math.round(frame.label.length * 8.2 + 18)}" height="22" fill="#000" opacity="0.5"/>` +
-      `<text x="${x + 16}" y="${y + FH - 14}" font-family="Segoe UI, DejaVu Sans, sans-serif" font-size="14" fill="#fff" shape-rendering="auto">${frame.label}</text>`
+    out += label(frame.label, x + 8, y + FH - 32)
   })
   return out + '</svg>'
 }
@@ -192,8 +247,7 @@ function shoot(frames, chrome, work) {
     fs.writeFileSync(svg, sheet(some, first))
     execFileSync(
       chrome,
-      // grey text edges, not colored ones: far fewer colors for the GIF to hold
-      ['--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--disable-lcd-text', '--force-device-scale-factor=1', `--window-size=${width},${height}`, `--screenshot=${png}`, pathToFileURL(svg).href],
+      ['--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${width},${height}`, `--screenshot=${png}`, pathToFileURL(svg).href],
       { stdio: 'pipe' }
     )
     const image = readPng(png)

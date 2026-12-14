@@ -79,7 +79,7 @@ Every host carries an unchanged copy of `scene.js`, so a host is up to date when
 node scenes/smoky-mountain/gif/render.mjs
 ```
 
-A workflow, `.github/workflows/render-gifs.yml`, runs it when the scene or the script changes on `main` and commits the GIFs if they differ, so there is no need to run it by hand. The text labels are drawn in the system's own font, so a GIF made on Windows differs a little from the committed ones.
+A workflow, `.github/workflows/render-gifs.yml`, runs it when the scene or the script changes on `main` and commits the GIFs if they differ, so there is no need to run it by hand.
 
 ## License
 
