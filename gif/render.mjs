@@ -173,7 +173,7 @@ function sheet(frames, first) {
       .scene(frame.minutes, frame.phase, frame.season)
       .replace(/\.([a-z0-9]+)\{/g, `.${name} .$1{`)
       .replace('<svg ', `<svg class="${name}" x="${x}" y="${y}" width="${FW}" height="${FH}" `)
-    out += label(frame.label, x + 8, y + FH - 32)
+    out += label(frame.label, x + 8, y + 8)
   })
   return out + '</svg>'
 }
