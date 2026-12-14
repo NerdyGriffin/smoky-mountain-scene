@@ -1,9 +1,9 @@
-// Renders the README's two GIFs from the scene:
+// Renders the README's pictures from the scene, the two GIFs and the stills:
 //
 //   node scenes/smoky-mountain/gif/render.mjs [folder to write them to]
 //
-// It lays the frames out on sheets as SVG, has a headless Chrome or Edge take a picture
-// of each sheet, cuts the pictures back into frames and writes the GIFs. It needs Node
+// It lays scenes out on a page as SVG, has a headless Chrome or Edge take a picture of
+// the page, and writes that out as a PNG, or cuts it into frames and writes a GIF. It needs Node
 // and one of those browsers and nothing else; set BROWSER to the browser's path if it
 // is not found.
 
@@ -14,7 +14,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import zlib from 'node:zlib'
 
-import { create } from '../scene.js'
+import { create, WIDTH, HEIGHT } from '../scene.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const outDir = path.resolve(process.argv[2] || path.join(here, '../../../plugins/smoky-mountain-backdrop/docs'))
@@ -69,6 +69,35 @@ function byTheMinute() {
 const GIFS = [
   { file: 'seasons-cycle.gif', delay: 20, frames: eightDays() },
   { file: 'minute-by-minute.gif', delay: 10, frames: byTheMinute() },
+]
+
+// The stills. Each is a page of tiles: [x, y, width, height, minutes, moon phase, season,
+// and for a close view the part of the scene to show, in its units]. A tile shows the
+// middle of the scene at the tile's shape unless told otherwise.
+const SUMMER = 2
+const hour = (file, minutes, phase) => ({ file, width: 960, height: 600, tiles: [[0, 0, 960, 600, minutes, phase, SUMMER]] })
+// the moon at midnight is top center; the sky around it, eight phases side by side
+const MOON_VIEW = [WIDTH / 2 - 24, 3, 48, 30]
+const STILLS = [
+  hour('sunrise.png', 360, 0.5),
+  hour('noon.png', 720, 0.5),
+  hour('sunset.png', 1070, 0.5),
+  hour('midnight.png', 0, 0.5),
+  {
+    file: 'moon-phases.png',
+    width: 1536,
+    height: 120,
+    tiles: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [k * 192, 0, 192, 120, 0, k / 8, SUMMER, MOON_VIEW]),
+  },
+  {
+    file: 'seasons.png',
+    width: 1440,
+    height: 900,
+    // spring, summer, autumn, winter, at noon
+    tiles: [1, 2, 3, 0].map((season, k) => [(k % 2) * 720, (k >> 1) * 450, 720, 450, 720, 0.5, season]),
+  },
+  // the whole 32:9 scene, on a summer morning
+  { file: 'wide.png', width: WIDTH * 3, height: HEIGHT * 3, tiles: [[0, 0, WIDTH * 3, HEIGHT * 3, 570, 0.5, SUMMER, [0, 0, WIDTH, HEIGHT]]] },
 ]
 
 // ---- the browser ----
@@ -159,23 +188,33 @@ function label(text, x, y) {
 
 // ---- sheets of frames, and the pictures of them ----
 
-// One sheet as SVG. Each frame is the scene nested at its place; its style rules are
-// given the frame's own class so one frame's colors do not reach the next.
+// The scene for a moment, nested in a page at a place and size. Its style rules are
+// given a class of its own (`name`) so one scene's colors do not reach the next. `part`
+// is the part of the scene to show, in its units; left out, the middle at this shape.
+function nest(name, x, y, width, height, minutes, phase, season, part) {
+  let svg = view
+    .scene(minutes, phase, season)
+    .replace(/\.([a-z0-9]+)\{/g, `.${name} .$1{`)
+    .replace('<svg ', `<svg class="${name}" x="${x}" y="${y}" width="${width}" height="${height}" `)
+  if (part) {
+    svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${part.join(' ')}"`)
+  }
+  return svg
+}
+
+const page = (width, height, body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">${body}</svg>`
+
+// One sheet of a GIF's frames, each with its label.
 function sheet(frames, first) {
-  const width = FW * COLS
-  const height = FH * ROWS
-  let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">`
+  let body = ''
   frames.forEach((frame, i) => {
     const x = (i % COLS) * FW
     const y = Math.floor(i / COLS) * FH
-    const name = `f${first + i}`
-    out += view
-      .scene(frame.minutes, frame.phase, frame.season)
-      .replace(/\.([a-z0-9]+)\{/g, `.${name} .$1{`)
-      .replace('<svg ', `<svg class="${name}" x="${x}" y="${y}" width="${FW}" height="${FH}" `)
-    out += label(frame.label, x + 8, y + 8)
+    body += nest(`f${first + i}`, x, y, FW, FH, frame.minutes, frame.phase, frame.season)
+    body += label(frame.label, x + 8, y + 8)
   })
-  return out + '</svg>'
+  return page(FW * COLS, FH * ROWS, body)
 }
 
 // A PNG's pixels: 8 bits a channel, with or without alpha, not interlaced, which is
@@ -234,26 +273,33 @@ function readPng(file) {
   return { width, height, channels, pixels }
 }
 
+// The browser's picture of a page, as pixels. A window shorter than the browser allows
+// is made taller, and only the page's part of the picture is kept.
+let pages = 0
+function picture(svg, width, height, chrome, work) {
+  const tall = Math.max(height, 600)
+  const from = path.join(work, `page-${pages}.svg`)
+  const to = path.join(work, `page-${pages++}.png`)
+  fs.writeFileSync(from, svg)
+  execFileSync(
+    chrome,
+    ['--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${width},${tall}`, `--screenshot=${to}`, pathToFileURL(from).href],
+    { stdio: 'pipe' }
+  )
+  const image = readPng(to)
+  if (image.width !== width || image.height !== tall) {
+    throw new Error(`the browser's picture is ${image.width}x${image.height}, not ${width}x${tall}`)
+  }
+  return image
+}
+
 // The frames as pixels, each a color per pixel as 0xRRGGBB.
 function shoot(frames, chrome, work) {
   const perSheet = COLS * ROWS
-  const width = FW * COLS
-  const height = FH * ROWS
   const shots = []
   for (let first = 0; first < frames.length; first += perSheet) {
     const some = frames.slice(first, first + perSheet)
-    const svg = path.join(work, `sheet-${first}.svg`)
-    const png = path.join(work, `sheet-${first}.png`)
-    fs.writeFileSync(svg, sheet(some, first))
-    execFileSync(
-      chrome,
-      ['--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${width},${height}`, `--screenshot=${png}`, pathToFileURL(svg).href],
-      { stdio: 'pipe' }
-    )
-    const image = readPng(png)
-    if (image.width !== width || image.height !== height) {
-      throw new Error(`the browser's picture is ${image.width}x${image.height}, not ${width}x${height}`)
-    }
+    const image = picture(sheet(some, first), FW * COLS, FH * ROWS, chrome, work)
     some.forEach((frame, i) => {
       const fx = (i % COLS) * FW
       const fy = Math.floor(i / COLS) * FH
@@ -268,6 +314,59 @@ function shoot(frames, chrome, work) {
     })
   }
   return shots
+}
+
+// ---- a PNG ----
+
+const CRC = []
+for (let n = 0; n < 256; n++) {
+  let c = n
+  for (let k = 0; k < 8; k++) {
+    c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  }
+  CRC.push(c >>> 0)
+}
+function crc(bytes) {
+  let c = 0xffffffff
+  for (let i = 0; i < bytes.length; i++) {
+    c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8)
+  }
+  return (c ^ 0xffffffff) >>> 0
+}
+
+// The top `height` rows of a picture as a PNG without alpha, written by this script so
+// the file is the same whichever browser took the picture.
+function png(image, height) {
+  const stride = image.width * 3
+  const raw = Buffer.alloc((stride + 1) * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      const from = (y * image.width + x) * image.channels
+      const to = y * (stride + 1) + 1 + x * 3
+      raw[to] = image.pixels[from]
+      raw[to + 1] = image.pixels[from + 1]
+      raw[to + 2] = image.pixels[from + 2]
+    }
+  }
+  const chunk = (type, body) => {
+    const named = Buffer.concat([Buffer.from(type, 'latin1'), body])
+    const out = Buffer.alloc(named.length + 8)
+    out.writeUInt32BE(body.length, 0)
+    named.copy(out, 4)
+    out.writeUInt32BE(crc(named), named.length + 4)
+    return out
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(image.width, 0)
+  head.writeUInt32BE(height, 4)
+  head[8] = 8
+  head[9] = 2
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', head),
+    chunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
 }
 
 // ---- the GIF ----
@@ -420,5 +519,11 @@ for (const { file, delay, frames } of GIFS) {
   const made = gif(shoot(frames, chrome, work), delay)
   fs.writeFileSync(path.join(outDir, file), made.bytes)
   console.log(`${file}: ${frames.length} frames at ${delay / 100} s, ${made.bytes.length} bytes, ${made.rounded} with rounded colors`)
+}
+for (const { file, width, height, tiles } of STILLS) {
+  const body = tiles.map((tile, i) => nest(`t${i}`, ...tile)).join('')
+  const bytes = png(picture(page(width, height, body), width, height, chrome, work), height)
+  fs.writeFileSync(path.join(outDir, file), bytes)
+  console.log(`${file}: ${width} x ${height}, ${bytes.length} bytes`)
 }
 fs.rmSync(work, { recursive: true, force: true })

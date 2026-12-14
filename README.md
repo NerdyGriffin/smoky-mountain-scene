@@ -71,15 +71,15 @@ Every host carries an unchanged copy of `scene.js`, so a host is up to date when
 - A host elsewhere copies `scene.js` at a release and may rename it (QML needs `.mjs`), but should not edit it. If a host needs something the scene does not offer, add an option here.
 - `node scenes/smoky-mountain/test.mjs` checks the scene on Node: every minute builds, options work, and a set of pictures match the ones recorded in `golden.json`. After a change that is meant to alter the picture, record the new ones with `--update`.
 
-## The README's GIFs
+## The README's pictures
 
-`gif/render.mjs` makes the two GIFs in the mod's README from the scene, with a fixed seed so they only change when the scene does. It needs Node and Chrome or Edge:
+`gif/render.mjs` makes every picture in the mod's README from the scene, the two GIFs and the seven stills, with a fixed seed so they only change when the scene does. It needs Node and Chrome or Edge:
 
 ```
 node scenes/smoky-mountain/gif/render.mjs
 ```
 
-A workflow, `.github/workflows/render-gifs.yml`, runs it when the scene or the script changes on `main` and commits the GIFs if they differ, so there is no need to run it by hand.
+A workflow, `.github/workflows/render-gifs.yml`, runs it when the scene or the script changes on `main` and commits the pictures that differ, so there is no need to run it by hand.
 
 ## License
 
