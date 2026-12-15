@@ -1,13 +1,16 @@
 # smoky-mountain scene
 
-The picture behind [smoky-mountain-backdrop](../../plugins/smoky-mountain-backdrop): a pixel-art Smoky Mountains view whose sky follows the clock, with moon phases, seasons, and small things that move each minute. This folder is its source, kept apart from any one host so that several can show the same scene.
+A pixel-art Smoky Mountains view whose sky follows the clock, with moon phases, seasons, and small things that move each minute. This repository is its source, kept apart from any one host so that several can show the same scene:
 
-`scene.js` is one file. It imports nothing and needs no web page and no Node, only a JavaScript engine. It returns the picture as an SVG string, 534×150 units (32:9).
+- [smoky-mountain-backdrop](https://github.com/NerdyGriffin/claude-plugins/tree/main/plugins/smoky-mountain-backdrop), a backdrop for the Claude app, whose README has the pictures.
+- [smoky-mountain-wallpaper](https://github.com/NerdyGriffin/smoky-mountain-wallpaper), a KDE Plasma 6 wallpaper.
+
+`scene.mjs` is one file. It imports nothing and needs no web page and no Node, only a JavaScript engine. It returns the picture as an SVG string, 534×150 units (32:9).
 
 ## Use it in a host
 
 ```js
-import { frame } from './scene.js'
+import { frame } from './scene.mjs'
 
 const now = Date.now()
 const { svg, description, key, nextAt } = frame(now)
@@ -23,7 +26,7 @@ A host's whole job is:
 For a scene with its own settings, make one and use its `frame`:
 
 ```js
-import { create } from './scene.js'
+import { create } from './scene.mjs'
 
 const mine = create({ hemisphere: 'south', styles: 'inline', seed: 42 })
 const { svg } = mine.frame(Date.now())
@@ -44,7 +47,7 @@ Also exported: `VERSION`, `WIDTH`, `HEIGHT`, `keyAt`, `nextAt`, `draw`, `describ
 A host that draws many frames a second should not ask for a whole picture each frame. `layers(epochMs)` gives the same picture as a stack of layers, back to front, and `place(layer, epochMs)` says how each is drawn at any moment:
 
 ```js
-import { create, place } from './scene.js'
+import { create, place } from './scene.mjs'
 
 const scene = create({ motionSpeed: 30 })
 let set = scene.layers(Date.now())          // again at set.nextAt, the next minute
@@ -63,24 +66,31 @@ const { x, y, opacity } = place(layer, Date.now())
 
 Rectangles and paths, `opacity`, groups, `transform="translate(x)"`, and either one `<style>` block of class rules or, with `styles: 'inline'`, plain `fill` and `opacity` attributes. No filters, masks, gradients, text, images, scripts or animation.
 
-## Keeping hosts in step
+## Using it in a host
 
-Every host carries an unchanged copy of `scene.js`, so a host is up to date when its copy is the current one. `VERSION` says which it has.
-
-- Hosts in this repository are filled by `node scenes/smoky-mountain/sync.mjs`; add `--check` to only report whether they match.
-- A host elsewhere copies `scene.js` at a release and may rename it (QML needs `.mjs`), but should not edit it. If a host needs something the scene does not offer, add an option here.
-- `node scenes/smoky-mountain/test.mjs` checks the scene on Node: every minute builds, options work, and a set of pictures match the ones recorded in `golden.json`. After a change that is meant to alter the picture, record the new ones with `--update`.
-
-## The README's pictures
-
-`gif/render.mjs` makes every picture in the mod's README from the scene, the two GIFs and the seven stills, with a fixed seed so they only change when the scene does. It needs Node and Chrome or Edge:
+A host carries this repository as a git submodule and imports `scene.mjs` from it, unchanged. (The file is `.mjs` because QML loads a module only from that name; `scene.d.mts` holds its types.) If a host needs something the scene does not offer, add an option here instead of editing a copy.
 
 ```
-node scenes/smoky-mountain/gif/render.mjs
+git submodule add -b main https://github.com/NerdyGriffin/smoky-mountain-scene path/to/scene
 ```
 
-A workflow, `.github/workflows/render-gifs.yml`, runs it when the scene or the script changes on `main` and commits the pictures that differ, so there is no need to run it by hand.
+and, so that updates arrive as pull requests, `.github/dependabot.yml` in the host:
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
+```
+
+Dependabot follows the branch, not version tags: every commit on `main` here is offered to every host. So `main` only receives finished changes, and a change that breaks hosts is dealt with in each host's pull request, which can stay open until that host is ready. `VERSION` and the tags say which scene a host has.
+
+## Checking a change
+
+`node test.mjs` checks the scene on Node: every minute builds, options work, and a set of pictures match the ones recorded in `golden.json`. After a change that is meant to alter the picture, record the new ones with `--update`. A workflow runs it on every push and pull request.
 
 ## License
 
-MIT, as the rest of this repository.
+MIT.

@@ -1,5 +1,6 @@
-// The source of this file is scenes/smoky-mountain/scene.js in the claude-plugins
-// repository. Copies in other places are made from it unchanged: edit it there.
+// The source of this file is scene.mjs in the smoky-mountain-scene repository
+// (github.com/NerdyGriffin/smoky-mountain-scene). Hosts carry it as a git submodule:
+// edit it there, not in a host.
 //
 // A pixel-art Smoky Mountains scene on a 534 by 150 grid (32:9), built once as a string.
 // A window shows as much of its width as fits: the middle 240 at 16:10, all of it at 32:9.

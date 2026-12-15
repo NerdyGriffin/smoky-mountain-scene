@@ -1,12 +1,12 @@
 // Checks the scene on Node.
-//   node scenes/smoky-mountain/test.mjs           run
-//   node scenes/smoky-mountain/test.mjs --update  record today's pictures as the expected ones
+//   node test.mjs           run
+//   node test.mjs --update  record today's pictures as the expected ones
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import * as core from './scene.js'
+import * as core from './scene.mjs'
 
 const golden = path.join(path.dirname(fileURLToPath(import.meta.url)), 'golden.json')
 const failures = []

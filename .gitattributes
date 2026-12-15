@@ -1,0 +1,4 @@
+# One line ending everywhere, so a copy of the scene is the same bytes on every machine.
+* text=auto eol=lf
+*.png binary
+*.gif binary
