@@ -2,8 +2,10 @@
 // (github.com/NerdyGriffin/smoky-mountain-scene). Hosts carry it as a git submodule:
 // edit it there, not in a host.
 //
-// A pixel-art Smoky Mountains scene on a 534 by 150 grid (32:9), built once as a string.
-// A window shows as much of its width as fits: the middle 240 at 16:10, all of it at 32:9.
+// A pixel-art Smoky Mountains scene on a 640 by 180 grid (32:9), built once as a string.
+// 180 rows go evenly into 720, 1080, 1440 and 2160, so a 16:9 or 32:9 screen of one of
+// those heights shows every unit as a whole number of pixels. A window shows as much of
+// the width as fits: the middle 288 at 16:10, 320 at 16:9, all of it at 32:9.
 // The land is built once from one seed; the sky, the light, the sun or moon and the
 // season are worked out for a moment. Each picture is still, but one minute's differs
 // from the last: clouds and mist drift, the stars turn with the moon, smoke rises,
@@ -15,28 +17,28 @@
 // a scene with its own seed, hemisphere or way of writing colors.
 
 /** This file's version, the same wherever it has been copied. */
-export const VERSION = '0.10.2'
+export const VERSION = '0.11.0'
 
-const W = 534
+const W = 640
 /** The picture's size in its own units: hosts scale it up without smoothing. */
 export const WIDTH = W
-const H = 150
+const H = 180
 export const HEIGHT = H
 
-// The middle 240 columns are what a 16:10 window shows, and where the scene's main
+// The middle 288 columns are what a 16:10 window shows, and where the scene's main
 // parts are laid out: positions in that stretch are written as OFF plus their place in
 // it. Terrain keeps the same roll across the whole width.
-const CORE = 240
+const CORE = 288
 const OFF = (W - CORE) / 2
 
 // The app's sidebars cover the picture's edges and the chat column covers its middle.
 // About a fifth of the way into a 16:10 window from the left is the one strip that
 // shows in every layout, so the cabin sits there. Wider windows only give it more room.
-const CABIN = OFF + 48
+const CABIN = OFF + 58
 
 // How far either side of center the sun and moon rise and set: the same strip on the
 // left, and its mirror on the right.
-const ARC = 80
+const ARC = 96
 
 function rng(seed) {
   let s = seed
@@ -205,7 +207,8 @@ function moon(cx, cy, r, phase) {
     if (dx * dx > inner) {
       return false
     }
-    const edge = Math.sqrt(inner) * turn
+    // the middle row's edge is its neighbors', or it could stick out by a pixel
+    const edge = Math.sqrt(rr - Math.max(1, dy * dy)) * turn
     return growing ? dx >= edge : dx <= -edge
   })
 }
@@ -222,7 +225,7 @@ export function moonPhase(epochMs) {
 
 function groundY(x) {
   const t = ((x - OFF) / CORE) * Math.PI * 2
-  return Math.round(131 + 3 * Math.cos(t) - 1.5 * Math.sin(t * 3 + 1))
+  return Math.round(157 + 3.6 * Math.cos(t) - 1.8 * Math.sin(t * 3 + 1))
 }
 
 function ground() {
@@ -393,10 +396,10 @@ function hardwood(x, size, flip, chance) {
 
 function cloud(x, y, s) {
   return (
-    block(x + 4 * s, y, 8 * s, 2) +
-    block(x + 1 * s, y + 2, 15 * s, 2) +
-    block(x, y + 4, 20 * s, 2) +
-    block(x + 3 * s, y + 6, 13 * s, 1)
+    block(x + 5 * s, y, 9 * s, 2) +
+    block(x + 1 * s, y + 2, 18 * s, 2) +
+    block(x, y + 4, 24 * s, 3) +
+    block(x + 4 * s, y + 7, 15 * s, 1)
   )
 }
 
@@ -650,8 +653,8 @@ function streak(seed, step, mx, my) {
     return null
   }
   const sx = Math.round(20 + dice(seed, step, 9002) * (W - 60))
-  const sy = Math.round(6 + dice(seed, step, 9003) * 30)
-  return Math.abs(sx - mx) > 20 || Math.abs(sy - my) > 20 ? [sx, sy] : null
+  const sy = Math.round(6 + dice(seed, step, 9003) * 36)
+  return Math.abs(sx - mx) > 24 || Math.abs(sy - my) > 24 ? [sx, sy] : null
 }
 
 // the stars twinkle, and the fireflies light, in this many sets, each set as one
@@ -747,7 +750,7 @@ export function create(options = {}) {
   const rand = rng(SEED)
 
   // sky bands
-  const BANDS = [0, 18, 32, 44, 54, 62, 70, H]
+  const BANDS = [0, 22, 38, 53, 65, 74, 84, H]
   let SKY = ''
   for (let i = 0; i < 7; i++) {
     SKY += `<rect class="k${i + 1}" x="0" y="${BANDS[i]}" width="${W}" height="${BANDS[i + 1] - BANDS[i]}"/>`
@@ -759,20 +762,20 @@ export function create(options = {}) {
   // part above the hills shows at any one time.
   const STAR_TINTS = ['#ffffff', '#dfe6ff', '#fff2c8']
   // one star for about this many square units of sky
-  const STAR_EVERY = 320
+  const STAR_EVERY = 400
   // the sky's rows: stars show above this one
-  const STAR_FLOOR = 64
+  const STAR_FLOOR = 77
   // how bright a twinkling star is drawn for its minute, against 1 for the rest
   const TWINKLE = 0.75
   // how dark it still is when the last star goes out: the darkness of the 6:00 look
   const STARS_OUT = 0.15
-  const ARC_TOP = 62
-  const ARC_RISE = 44
+  const ARC_TOP = 74
+  const ARC_RISE = 53
   // The sun and moon rise from behind the farthest ridge and set behind it. Past either
   // end of the arc a body goes straight down for `SINK_MIN` minutes, by which time it is
   // far enough below the ridge line there that none of it, glow included, still shows.
-  const FAR_RIDGE = [62, 10, 0.4]
-  const GLOW = 12
+  const FAR_RIDGE = [74, 12, 0.4]
+  const GLOW = 14
   const SINK_MIN = 45
   const sinkAt = column => {
     let low = 0
@@ -818,10 +821,10 @@ export function create(options = {}) {
   let FAR = ''
   let NEAR = ''
   for (let i = 0; i < CLOUD_LOOP / 80; i++) {
-    FAR += cloud(Math.floor(i * 80 + rand() * 56), Math.floor(8 + rand() * 24), 1)
+    FAR += cloud(Math.floor(i * 80 + rand() * 56), Math.floor(10 + rand() * 29), 1)
   }
   for (let i = 0; i < CLOUD_LOOP / 120; i++) {
-    NEAR += cloud(Math.floor(i * 120 + rand() * 70), Math.floor(34 + rand() * 12), rand() < 0.5 ? 2 : 1)
+    NEAR += cloud(Math.floor(i * 120 + rand() * 70), Math.floor(41 + rand() * 14), rand() < 0.5 ? 2 : 1)
   }
   // a layer of cloud, moved `dx` along its loop: drawn twice so it wraps
   const drift = (d, dx) =>
@@ -829,19 +832,21 @@ export function create(options = {}) {
     `<path class="cd" transform="translate(${dx - CLOUD_LOOP})" d="${d}"/>`
 
   // Mist lying in the hollows: one set of bands, repeated across the width and a little
-  // beyond, so it can slide either way by up to one repeat.
+  // beyond, so it can slide either way by up to one repeat. At a unit every three minutes
+  // the repeat goes evenly into a day, so nothing jumps at midnight.
+  const MIST_LOOP = 240
   const mist = list =>
-    [-2, -1, 0, 1, 2].map(o => list.map(([x, y, w, h]) => block(x + OFF + o * CORE, y, w, h)).join('')).join('')
-  const MIST_A = mist([[-20, 92, 120, 2], [40, 94, 150, 1], [150, 91, 110, 2], [110, 96, 70, 1]])
-  const MIST_B = mist([[-10, 106, 90, 2], [60, 108, 130, 2], [170, 105, 90, 2], [20, 110, 60, 1]])
+    [-2, -1, 0, 1, 2, 3].map(o => list.map(([x, y, w, h]) => block(x + OFF + o * MIST_LOOP, y, w, h)).join('')).join('')
+  const MIST_A = mist([[-20, 110, 120, 2], [40, 113, 150, 1], [150, 109, 110, 2], [110, 115, 70, 1]])
+  const MIST_B = mist([[-10, 127, 90, 2], [60, 130, 130, 2], [170, 126, 90, 2], [20, 132, 60, 1]])
 
   // pines: in the middle stretch kept to its sides, so the center stays calm, then
   // more out along each wing
   const SPOTS = [
-    [OFF + 8, 28], [OFF + 20, 36],
-    [OFF + 236, 30], [OFF + 224, 22], [OFF + 212, 32], [OFF + 196, 26], [OFF + 186, 20], [OFF + 150, 14], [OFF + 140, 18],
-    [4, 30], [16, 22], [30, 34], [52, 26], [66, 18], [98, 30], [112, 24], [128, 16],
-    [398, 24], [412, 34], [440, 20], [452, 28], [484, 32], [498, 22], [512, 36], [528, 26],
+    [OFF + 10, 34], [OFF + 24, 43],
+    [OFF + 283, 36], [OFF + 269, 26], [OFF + 254, 38], [OFF + 235, 31], [OFF + 223, 24], [OFF + 180, 17], [OFF + 168, 22],
+    [5, 36], [19, 26], [36, 41], [62, 31], [79, 22], [118, 36], [134, 29], [154, 19],
+    [478, 29], [494, 41], [528, 24], [542, 34], [581, 38], [598, 26], [614, 43], [634, 31],
   ]
   let LIT = ''
   let SHADE = ''
@@ -875,9 +880,9 @@ export function create(options = {}) {
   // cabin
   const CB = groundY(CABIN) + 1
   let ROOF = ''
-  const ROOF_WIDTHS = [4, 6, 10, 12, 14, 16]
+  const ROOF_WIDTHS = [4, 6, 10, 12, 14, 16, 18]
   for (let i = 0; i < ROOF_WIDTHS.length; i++) {
-    ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 14 + i, ROOF_WIDTHS[i], 1)
+    ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 17 + i, ROOF_WIDTHS[i], 1)
   }
   // Smoke: puffs four rows apart, each a row higher every minute, so after four minutes
   // each has taken the place of the one above and a new one has left the chimney. `fade`
@@ -888,7 +893,7 @@ export function create(options = {}) {
     for (let i = first; i <= last; i++) {
       const up = i + step / 4
       const opacity = Math.max(0.05, 0.75 - up * fade)
-      out += `<rect class="sm" opacity="${opacity.toFixed(2)}" x="${CABIN + 3 + Math.round(up) + ((i + step) % 3 === 0 ? 1 : 0)}" y="${CB - 14 - i * 4 - step}" width="2" height="2"/>`
+      out += `<rect class="sm" opacity="${opacity.toFixed(2)}" x="${CABIN + 4 + Math.round(up) + ((i + step) % 3 === 0 ? 1 : 0)}" y="${CB - 17 - i * 4 - step}" width="2" height="2"/>`
     }
     return out
   }
@@ -896,12 +901,12 @@ export function create(options = {}) {
   // fireflies down among the trees: the places they can be, half of them lit at a time
   const FLIES = []
   for (let i = 0; i < 45; i++) {
-    // anywhere but the 40 columns at the center
-    let x = Math.floor(rand() * (W - 40))
-    if (x >= OFF + 90) {
-      x += 40
+    // anywhere but 48 columns near the center
+    let x = Math.floor(rand() * (W - 48))
+    if (x >= OFF + 108) {
+      x += 48
     }
-    const y = Math.floor(98 + rand() * 40)
+    const y = Math.floor(118 + rand() * 48)
     FLIES.push([x, y])
   }
 
@@ -909,9 +914,10 @@ export function create(options = {}) {
   // in spring, which drop from the broadleaf trees' canopies to the ground under them.
   // Each has a column and a starting row and sways a step to and fro. The rows they fall
   // through divide evenly into a day, so nothing jumps at midnight.
+  const FALL = 180
   const FLAKES = []
-  for (let i = 0; i < 90; i++) {
-    FLAKES.push([Math.floor(rand() * W), Math.floor(rand() * 144), rand() < 0.5 ? 1 : 2])
+  for (let i = 0; i < 110; i++) {
+    FLAKES.push([Math.floor(rand() * W), Math.floor(rand() * FALL), rand() < 0.5 ? 1 : 2])
   }
   // [column, row it starts at, rows it falls, where in the fall it begins]; filled in
   // once the broadleaf trees are placed
@@ -931,15 +937,15 @@ export function create(options = {}) {
   // snow on the cabin roof and chimney
   let SNOW_ROOF = ''
   for (let i = 0; i < 4; i++) {
-    SNOW_ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 14 + i, ROOF_WIDTHS[i], 1)
+    SNOW_ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 17 + i, ROOF_WIDTHS[i], 1)
   }
-  SNOW_ROOF += block(CABIN + 4, CB - 17, 2, 1)
+  SNOW_ROOF += block(CABIN + 5, CB - 20, 2, 1)
 
   // more smoke from the chimney in the cold
   // (its two higher puffs are drawn by `smoke`, with the rest)
 
   // Specks of color on the near hills: turning leaves in autumn, blossom in spring. Rows
-  // 123 and below are always on the nearest ridge, and the ground hides what falls lower.
+  // 148 and below are always on the nearest ridge, and the ground hides what falls lower.
   function specks(count, top, depth, tints) {
     const paths = tints.map(() => '')
     for (let i = 0; i < count; i++) {
@@ -950,16 +956,16 @@ export function create(options = {}) {
     return paths.map((d, i) => `<path fill="${tints[i]}" d="${pack(d)}"/>`).join('')
   }
 
-  const LEAVES = specks(334, 123, 10, ['#e0a83c', '#c8452c', '#e07b2f', '#8a9a3c', '#f0c850'])
-  const BLOSSOM = specks(134, 123, 10, ['#f6c6d8', '#ffffff', '#f0a8c0'])
+  const LEAVES = specks(400, 148, 12, ['#e0a83c', '#c8452c', '#e07b2f', '#8a9a3c', '#f0c850'])
+  const BLOSSOM = specks(160, 148, 12, ['#f6c6d8', '#ffffff', '#f0a8c0'])
   // wildflowers in the grass, low enough to always be on the ground
-  const FLOWERS = specks(100, 137, 6, ['#f4d35e', '#f6c6d8', '#ffffff'])
+  const FLOWERS = specks(120, 165, 7, ['#f4d35e', '#f6c6d8', '#ffffff'])
 
   // Broadleaf trees among the pines, taller than the cabin: [x, size, which autumn
   // color]. Built after everything else random, so they do not move the rest about.
   const HARDWOODS = [
-    [OFF + 31, 9, 0], [OFF + 71, 9, 1], [OFF + 91, 7, 2], [OFF + 121, 8, 0], [OFF + 165, 10, 1],
-    [42, 9, 1], [84, 8, 2], [140, 9, 0], [426, 9, 2], [468, 10, 0], [520, 8, 1],
+    [OFF + 37, 11, 0], [OFF + 85, 11, 1], [OFF + 109, 8, 2], [OFF + 145, 10, 0], [OFF + 198, 12, 1],
+    [50, 11, 1], [101, 10, 2], [168, 11, 0], [511, 11, 2], [562, 12, 0], [624, 10, 1],
   ]
   let HW_WOOD = ''
   let HW_LIMBS = ''
@@ -1004,15 +1010,15 @@ export function create(options = {}) {
     [[232, 128, 48], [184, 92, 32]],
   ]
 
-  // Turning leaves on the second ridge too, hazier with the distance. Rows 111 and below
+  // Turning leaves on the second ridge too, hazier with the distance. Rows 133 and below
   // are always on it, and the nearest ridge hides what falls lower.
-  const LEAVES_FAR = specks(290, 111, 12, ['#d0a060', '#c06a48', '#d88a50', '#9a9a58'])
+  const LEAVES_FAR = specks(350, 133, 14, ['#d0a060', '#c06a48', '#d88a50', '#9a9a58'])
 
   // the ridges, farthest first; the near clouds and the mist go between them
   const RIDGE_1 = `<path class="r1" d="${ridge(...FAR_RIDGE, 0, 1)}"/>`
-  const RIDGE_23 = `<path class="r2" d="${ridge(74, 12, 2.0, 0, 2)}"/>` + `<path class="r3" d="${ridge(86, 11, 4.1, 0, 3)}"/>`
-  const RIDGE_4 = `<path class="r4" d="${ridge(100, 10, 1.1, 2, 4)}"/>`
-  const RIDGE_5 = `<path class="r5" d="${ridge(114, 8, 3.0, 3, 5)}"/>`
+  const RIDGE_23 = `<path class="r2" d="${ridge(89, 14, 2.0, 0, 2)}"/>` + `<path class="r3" d="${ridge(103, 13, 4.1, 0, 3)}"/>`
+  const RIDGE_4 = `<path class="r4" d="${ridge(120, 12, 1.1, 2, 4)}"/>`
+  const RIDGE_5 = `<path class="r5" d="${ridge(137, 10, 3.0, 3, 5)}"/>`
 
   const LAND_NEAR =
     `<path class="tk" d="${TRUNKS}"/>` +
@@ -1020,12 +1026,12 @@ export function create(options = {}) {
     `<path class="ts" d="${SHADE}"/>`
 
   const CABIN_PARTS =
-    `<rect class="ch" x="${CABIN + 4}" y="${CB - 16}" width="2" height="5"/>` +
-    `<rect class="cb" x="${CABIN - 7}" y="${CB - 8}" width="14" height="8"/>` +
+    `<rect class="ch" x="${CABIN + 5}" y="${CB - 19}" width="2" height="6"/>` +
+    `<rect class="cb" x="${CABIN - 8}" y="${CB - 10}" width="16" height="10"/>` +
     `<path class="rf" d="${ROOF}"/>` +
-    `<rect class="dr" x="${CABIN - 5}" y="${CB - 5}" width="3" height="5"/>`
+    `<rect class="dr" x="${CABIN - 6}" y="${CB - 6}" width="4" height="6"/>`
 
-  const LAND_FRONT = `<path class="gr" d="${ground()}"/>` + `<rect class="g2" x="0" y="143" width="${W}" height="7"/>`
+  const LAND_FRONT = `<path class="gr" d="${ground()}"/>` + `<rect class="g2" x="0" y="172" width="${W}" height="8"/>`
 
     // the last picture made, kept in case it is asked for again
   let lastMinutes = -1
@@ -1121,18 +1127,18 @@ export function create(options = {}) {
       // the whole disc faintly, so a new moon can still be found, then the lit part
       const lit = (1 - Math.cos(2 * Math.PI * ph)) / 2
       // seen from the south the moon is lit on the other side
-      const face = moon(x, y, 7, SOUTH ? 1 - ph : ph)
+      const face = moon(x, y, 8, SOUTH ? 1 - ph : ph)
       sky +=
-        (lit > 0.05 ? `<path fill="#f0ecd0" opacity="${(0.12 * lit).toFixed(3)}" d="${disc(x, y, 11)}"/>` : '') +
-        `<path fill="#f0ecd0" opacity="0.1" d="${disc(x, y, 7)}"/>` +
+        (lit > 0.05 ? `<path fill="#f0ecd0" opacity="${(0.12 * lit).toFixed(3)}" d="${disc(x, y, 13)}"/>` : '') +
+        `<path fill="#f0ecd0" opacity="0.1" d="${disc(x, y, 8)}"/>` +
         (face ? `<path fill="#f0ecd0" d="${face}"/>` : '')
     }
     if (sunAt) {
       // deep orange at the horizon, pale gold high up
       const fill = mix([255, 140, 60], [255, 246, 196], Math.min(1, sunAt[2] * 2.5))
       sky +=
-        `<path fill="${fill}" opacity="0.3" d="${disc(sunAt[0], sunAt[1], 12)}"/>` +
-        `<path fill="${fill}" d="${disc(sunAt[0], sunAt[1], 8)}"/>`
+        `<path fill="${fill}" opacity="0.3" d="${disc(sunAt[0], sunAt[1], 14)}"/>` +
+        `<path fill="${fill}" d="${disc(sunAt[0], sunAt[1], 10)}"/>`
     }
 
     // no star shows through the moon, lit part or dark
@@ -1156,7 +1162,7 @@ export function create(options = {}) {
         }
         const dx = sx - x
         const dy = sy - y
-        if (!moonAt || dx * dx + dy * dy > 72) {
+        if (!moonAt || dx * dx + dy * dy > 90) {
           starSets[k % STAR_SETS] += block(sx, sy, 1, 1)
         }
       }
@@ -1178,7 +1184,7 @@ export function create(options = {}) {
         `</g></g>`
     }
     const lampGlow = dark > 0.05 ? 0.3 * dark : 0
-    const lampAt = opacity => `<rect fill="#ffb347" opacity="${opacity}" x="${CABIN - 1}" y="${CB - 8}" width="7" height="7"/>`
+    const lampAt = opacity => `<rect fill="#ffb347" opacity="${opacity}" x="${CABIN}" y="${CB - 9}" width="8" height="8"/>`
     const lamp = lampGlow ? lampAt((lampGlow * (0.8 + 0.4 * pick(slow, 9004))).toFixed(2)) : ''
 
     // each season's own details, as strong as the season is, dimmed by the dark
@@ -1199,8 +1205,8 @@ export function create(options = {}) {
     const flakes = ['', '']
     if (weights[WINTER] > 0.02) {
       for (let k = 0; k < FLAKES.length; k++) {
-        const fy = (FLAKES[k][1] + FLAKES[k][2] * T) % 144
-        if (fy < 141) {
+        const fy = (FLAKES[k][1] + FLAKES[k][2] * T) % FALL
+        if (fy < 170) {
           flakes[part ? FLAKES[k][2] - 1 : 0] += block(FLAKES[k][0] + SWAY[(T + k) % 4], fy, 1, 1)
         }
       }
@@ -1219,7 +1225,7 @@ export function create(options = {}) {
     // slower still, its two layers opposite ways
     const nearDx = at(u % CLOUD_LOOP)
     const farDx = smooth ? at((u / 2) % CLOUD_LOOP) : Math.floor(m / 2) % CLOUD_LOOP
-    const mistDx = smooth ? at((u / 3) % CORE) : Math.floor(m / 3) % CORE
+    const mistDx = smooth ? at((u / 3) % MIST_LOOP) : Math.floor(m / 3) % MIST_LOOP
 
     // The broadleaf trees: green in spring and summer, turning in autumn, and bare from
     // the middle of the change into winter until the middle of the change out of it.
@@ -1268,7 +1274,7 @@ export function create(options = {}) {
     const flyLight = dark > 0.3 && dark * warmth > 0.02 ? dark * warmth : 0
     const flies = flyLight ? show(flyLight, `<path fill="#d8f26a" d="${glow}"/>`) : ''
 
-    const window_ = `<rect class="wn" x="${CABIN + 1}" y="${CB - 6}" width="3" height="3"/>`
+    const window_ = `<rect class="wn" x="${CABIN + 2}" y="${CB - 7}" width="4" height="4"/>`
     // the picture back to front, in the pieces a host that animates draws apart
     lastParts = {
       css,
@@ -1431,9 +1437,9 @@ export function create(options = {}) {
       layer('ridge-1', P.ridge1),
       sliding('clouds-near', drift(NEAR, 0), CLOUD_LOOP, H, turn(u, CLOUD_LOOP), 0, pace, 0),
       layer('ridge-2', P.ridge23),
-      sliding('mist-far', `<path class="mi" d="${MIST_A}"/>`, CORE, H, turn(u / 3, CORE), 0, pace / 3, 0),
+      sliding('mist-far', `<path class="mi" d="${MIST_A}"/>`, MIST_LOOP, H, turn(u / 3, MIST_LOOP), 0, pace / 3, 0),
       layer('ridge-4', P.ridge4),
-      sliding('mist-near', `<path class="mi" d="${MIST_B}"/>`, CORE, H, turn(-u / 3, CORE), 0, -pace / 3, 0),
+      sliding('mist-near', `<path class="mi" d="${MIST_B}"/>`, MIST_LOOP, H, turn(-u / 3, MIST_LOOP), 0, -pace / 3, 0),
       layer('land-back', P.landBack)
     )
     // the smoke's four pictures, shown in turn
@@ -1456,7 +1462,7 @@ export function create(options = {}) {
               d += block(FLAKES[k][0], FLAKES[k][1], 1, 1)
             }
           }
-          const snow = sliding(`snow-${speed}-${sway}`, faded(P.snowing, `<path class="sn" d="${d}"/>`), W, 144, 0, turn(u * speed, 144), 0, pace * speed)
+          const snow = sliding(`snow-${speed}-${sway}`, faded(P.snowing, `<path class="sn" d="${d}"/>`), W, FALL, 0, turn(u * speed, FALL), 0, pace * speed)
           out.push(Object.assign(snow, { does: 'snow', sway, fall: speed }))
         }
       }

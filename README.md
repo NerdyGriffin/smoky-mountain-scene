@@ -7,7 +7,7 @@ A pixel-art Smoky Mountains view whose sky follows the clock, with moon phases, 
 - [smoky-mountain-backdrop](https://github.com/NerdyGriffin/claude-plugins/tree/main/plugins/smoky-mountain-backdrop), a backdrop for the Claude app, whose README has the pictures.
 - [smoky-mountain-wallpaper](https://github.com/NerdyGriffin/smoky-mountain-wallpaper), a KDE Plasma 6 wallpaper.
 
-`scene.mjs` is one file. It imports nothing and needs no web page and no Node, only a JavaScript engine. It returns the picture as an SVG string, 534×150 units (32:9).
+`scene.mjs` is one file. It imports nothing and needs no web page and no Node, only a JavaScript engine. It returns the picture as an SVG string, 640×180 units (32:9).
 
 ## Use it in a host
 
@@ -22,7 +22,7 @@ const { svg, description, key, nextAt } = frame(now)
 A host's whole job is:
 
 - Call `frame(Date.now())` once a minute, on the minute, and show the `svg`.
-- Scale the picture up without smoothing, centered, cropping the sides to fill. A 16:10 screen shows the middle 240 units; a 32:9 screen shows it all.
+- Scale the picture up without smoothing, centered, cropping the sides to fill. A 16:9 screen shows the middle 320 units, a 16:10 screen the middle 288, and a 32:9 screen all of it. 180 rows go evenly into 720, 1080, 1440 and 2160, so on those screens every unit is a whole number of pixels (4, 6, 8 and 12). On other heights, such as 1200 or 1600, filling the screen needs a fraction, and units differ by a pixel.
 - Offer the options below if it wants to.
 
 For a scene with its own settings, make one and use its `frame`:
