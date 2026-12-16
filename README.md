@@ -1,5 +1,7 @@
 # smoky-mountain scene
 
+[![Test](https://github.com/NerdyGriffin/smoky-mountain-scene/actions/workflows/test.yml/badge.svg)](https://github.com/NerdyGriffin/smoky-mountain-scene/actions/workflows/test.yml)
+
 A pixel-art Smoky Mountains view whose sky follows the clock, with moon phases, seasons, and small things that move each minute. This repository is its source, kept apart from any one host so that several can show the same scene:
 
 - [smoky-mountain-backdrop](https://github.com/NerdyGriffin/claude-plugins/tree/main/plugins/smoky-mountain-backdrop), a backdrop for the Claude app, whose README has the pictures.
