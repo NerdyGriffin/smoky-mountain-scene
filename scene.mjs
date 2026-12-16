@@ -17,7 +17,7 @@
 // a scene with its own seed, hemisphere or way of writing colors.
 
 /** This file's version, the same wherever it has been copied. */
-export const VERSION = '0.11.1'
+export const VERSION = '0.11.2'
 
 const W = 640
 /** The picture's size in its own units: hosts scale it up without smoothing. */
@@ -877,10 +877,10 @@ export function create(options = {}) {
   TRUNKS = pack(TRUNKS)
   SNOW = pack(SNOW)
 
-  // The cabin, its floor at row `CB`: two rows up on a stone footing, so that the door
-  // and window clear the ground where it rises in front.
-  const FOOTING = 2
-  const CB = groundY(CABIN) + 1 - FOOTING
+  // The cabin, laid out up from row `CB`, two rows above the ground so that the window
+  // clears it where it rises in front. The wall and the door go on down into the ground.
+  const RAISED = 2
+  const CB = groundY(CABIN) + 1 - RAISED
   let ROOF = ''
   const ROOF_WIDTHS = [4, 6, 10, 12, 14, 16, 18]
   for (let i = 0; i < ROOF_WIDTHS.length; i++) {
@@ -1029,10 +1029,9 @@ export function create(options = {}) {
 
   const CABIN_PARTS =
     `<rect class="ch" x="${CABIN + 5}" y="${CB - 19}" width="2" height="6"/>` +
-    `<rect class="cb" x="${CABIN - 8}" y="${CB - 10}" width="16" height="10"/>` +
-    `<rect class="ch" x="${CABIN - 8}" y="${CB}" width="16" height="${FOOTING + 1}"/>` +
+    `<rect class="cb" x="${CABIN - 8}" y="${CB - 10}" width="16" height="${10 + RAISED}"/>` +
     `<path class="rf" d="${ROOF}"/>` +
-    `<rect class="dr" x="${CABIN - 6}" y="${CB - 6}" width="4" height="6"/>`
+    `<rect class="dr" x="${CABIN - 6}" y="${CB - 6}" width="4" height="${6 + RAISED}"/>`
 
   const LAND_FRONT = `<path class="gr" d="${ground()}"/>` + `<rect class="g2" x="0" y="172" width="${W}" height="8"/>`
 
