@@ -17,7 +17,7 @@
 // a scene with its own seed, hemisphere or way of writing colors.
 
 /** This file's version, the same wherever it has been copied. */
-export const VERSION = '0.11.2'
+export const VERSION = '0.11.3'
 
 const W = 640
 /** The picture's size in its own units: hosts scale it up without smoothing. */
@@ -877,14 +877,14 @@ export function create(options = {}) {
   TRUNKS = pack(TRUNKS)
   SNOW = pack(SNOW)
 
-  // The cabin, laid out up from row `CB`, two rows above the ground so that the window
-  // clears it where it rises in front. The wall and the door go on down into the ground.
-  const RAISED = 2
+  // The cabin, kept small: 14 wide, with its walls showing 8 rows above the ground. It is
+  // laid out up from row `CB`, and the wall and the door go on down into the ground.
+  const RAISED = 1
   const CB = groundY(CABIN) + 1 - RAISED
   let ROOF = ''
-  const ROOF_WIDTHS = [4, 6, 10, 12, 14, 16, 18]
+  const ROOF_WIDTHS = [4, 6, 10, 12, 14, 16]
   for (let i = 0; i < ROOF_WIDTHS.length; i++) {
-    ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 17 + i, ROOF_WIDTHS[i], 1)
+    ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 14 + i, ROOF_WIDTHS[i], 1)
   }
   // Smoke: puffs four rows apart, each a row higher every minute, so after four minutes
   // each has taken the place of the one above and a new one has left the chimney. `fade`
@@ -895,7 +895,7 @@ export function create(options = {}) {
     for (let i = first; i <= last; i++) {
       const up = i + step / 4
       const opacity = Math.max(0.05, 0.75 - up * fade)
-      out += `<rect class="sm" opacity="${opacity.toFixed(2)}" x="${CABIN + 4 + Math.round(up) + ((i + step) % 3 === 0 ? 1 : 0)}" y="${CB - 17 - i * 4 - step}" width="2" height="2"/>`
+      out += `<rect class="sm" opacity="${opacity.toFixed(2)}" x="${CABIN + 3 + Math.round(up) + ((i + step) % 3 === 0 ? 1 : 0)}" y="${CB - 14 - i * 4 - step}" width="2" height="2"/>`
     }
     return out
   }
@@ -939,9 +939,9 @@ export function create(options = {}) {
   // snow on the cabin roof and chimney
   let SNOW_ROOF = ''
   for (let i = 0; i < 4; i++) {
-    SNOW_ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 17 + i, ROOF_WIDTHS[i], 1)
+    SNOW_ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 14 + i, ROOF_WIDTHS[i], 1)
   }
-  SNOW_ROOF += block(CABIN + 5, CB - 20, 2, 1)
+  SNOW_ROOF += block(CABIN + 4, CB - 17, 2, 1)
 
   // more smoke from the chimney in the cold
   // (its two higher puffs are drawn by `smoke`, with the rest)
@@ -1028,10 +1028,10 @@ export function create(options = {}) {
     `<path class="ts" d="${SHADE}"/>`
 
   const CABIN_PARTS =
-    `<rect class="ch" x="${CABIN + 5}" y="${CB - 19}" width="2" height="6"/>` +
-    `<rect class="cb" x="${CABIN - 8}" y="${CB - 10}" width="16" height="${10 + RAISED}"/>` +
+    `<rect class="ch" x="${CABIN + 4}" y="${CB - 16}" width="2" height="5"/>` +
+    `<rect class="cb" x="${CABIN - 7}" y="${CB - 8}" width="14" height="${8 + RAISED}"/>` +
     `<path class="rf" d="${ROOF}"/>` +
-    `<rect class="dr" x="${CABIN - 6}" y="${CB - 6}" width="4" height="${6 + RAISED}"/>`
+    `<rect class="dr" x="${CABIN - 5}" y="${CB - 5}" width="3" height="${5 + RAISED}"/>`
 
   const LAND_FRONT = `<path class="gr" d="${ground()}"/>` + `<rect class="g2" x="0" y="172" width="${W}" height="8"/>`
 
@@ -1186,7 +1186,7 @@ export function create(options = {}) {
         `</g></g>`
     }
     const lampGlow = dark > 0.05 ? 0.3 * dark : 0
-    const lampAt = opacity => `<rect fill="#ffb347" opacity="${opacity}" x="${CABIN}" y="${CB - 9}" width="8" height="8"/>`
+    const lampAt = opacity => `<rect fill="#ffb347" opacity="${opacity}" x="${CABIN - 1}" y="${CB - 8}" width="7" height="7"/>`
     const lamp = lampGlow ? lampAt((lampGlow * (0.8 + 0.4 * pick(slow, 9004))).toFixed(2)) : ''
 
     // each season's own details, as strong as the season is, dimmed by the dark
@@ -1276,7 +1276,7 @@ export function create(options = {}) {
     const flyLight = dark > 0.3 && dark * warmth > 0.02 ? dark * warmth : 0
     const flies = flyLight ? show(flyLight, `<path fill="#d8f26a" d="${glow}"/>`) : ''
 
-    const window_ = `<rect class="wn" x="${CABIN + 2}" y="${CB - 7}" width="4" height="4"/>`
+    const window_ = `<rect class="wn" x="${CABIN + 1}" y="${CB - 6}" width="3" height="3"/>`
     // the picture back to front, in the pieces a host that animates draws apart
     lastParts = {
       css,
