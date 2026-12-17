@@ -17,7 +17,7 @@
 // a scene with its own seed, hemisphere or way of writing colors.
 
 /** This file's version, the same wherever it has been copied. */
-export const VERSION = '0.11.3'
+export const VERSION = '0.11.4'
 
 const W = 640
 /** The picture's size in its own units: hosts scale it up without smoothing. */
@@ -881,11 +881,11 @@ export function create(options = {}) {
   // laid out up from row `CB`, and the wall and the door go on down into the ground.
   const RAISED = 1
   const CB = groundY(CABIN) + 1 - RAISED
-  let ROOF = ''
-  const ROOF_WIDTHS = [4, 6, 10, 12, 14, 16]
-  for (let i = 0; i < ROOF_WIDTHS.length; i++) {
-    ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 14 + i, ROOF_WIDTHS[i], 1)
-  }
+  // the roof's rows from the peak down, resting on the walls; the chimney goes by its peak
+  const ROOF_WIDTHS = [4, 6, 8, 10, 12, 14, 16]
+  const PEAK = CB - 8 - ROOF_WIDTHS.length
+  const ROOF_ROWS = ROOF_WIDTHS.map((w, i) => block(CABIN - w / 2, PEAK + i, w, 1))
+  const ROOF = ROOF_ROWS.join('')
   // Smoke: puffs four rows apart, each a row higher every minute, so after four minutes
   // each has taken the place of the one above and a new one has left the chimney. `fade`
   // is how fast they thin with height.
@@ -895,7 +895,7 @@ export function create(options = {}) {
     for (let i = first; i <= last; i++) {
       const up = i + step / 4
       const opacity = Math.max(0.05, 0.75 - up * fade)
-      out += `<rect class="sm" opacity="${opacity.toFixed(2)}" x="${CABIN + 3 + Math.round(up) + ((i + step) % 3 === 0 ? 1 : 0)}" y="${CB - 14 - i * 4 - step}" width="2" height="2"/>`
+      out += `<rect class="sm" opacity="${opacity.toFixed(2)}" x="${CABIN + 3 + Math.round(up) + ((i + step) % 3 === 0 ? 1 : 0)}" y="${PEAK - i * 4 - step}" width="2" height="2"/>`
     }
     return out
   }
@@ -937,11 +937,8 @@ export function create(options = {}) {
   }
 
   // snow on the cabin roof and chimney
-  let SNOW_ROOF = ''
-  for (let i = 0; i < 4; i++) {
-    SNOW_ROOF += block(CABIN - ROOF_WIDTHS[i] / 2, CB - 14 + i, ROOF_WIDTHS[i], 1)
-  }
-  SNOW_ROOF += block(CABIN + 4, CB - 17, 2, 1)
+  // all but the two rows at the eaves
+  const SNOW_ROOF = ROOF_ROWS.slice(0, -2).join('') + block(CABIN + 4, PEAK - 3, 2, 1)
 
   // more smoke from the chimney in the cold
   // (its two higher puffs are drawn by `smoke`, with the rest)
@@ -1028,7 +1025,7 @@ export function create(options = {}) {
     `<path class="ts" d="${SHADE}"/>`
 
   const CABIN_PARTS =
-    `<rect class="ch" x="${CABIN + 4}" y="${CB - 16}" width="2" height="5"/>` +
+    `<rect class="ch" x="${CABIN + 4}" y="${PEAK - 2}" width="2" height="6"/>` +
     `<rect class="cb" x="${CABIN - 7}" y="${CB - 8}" width="14" height="${8 + RAISED}"/>` +
     `<path class="rf" d="${ROOF}"/>` +
     `<rect class="dr" x="${CABIN - 5}" y="${CB - 5}" width="3" height="${5 + RAISED}"/>`
