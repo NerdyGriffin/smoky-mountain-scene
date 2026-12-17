@@ -4,10 +4,36 @@
 
 A pixel-art Smoky Mountains view whose sky follows the clock, with moon phases, seasons, and small things that move each minute. This repository is its source, kept apart from any one host so that several can show the same scene:
 
-- [smoky-mountain-backdrop](https://github.com/NerdyGriffin/claude-plugins/tree/main/plugins/smoky-mountain-backdrop), a backdrop for the Claude app, whose README has the pictures.
+- [smoky-mountain-backdrop](https://github.com/NerdyGriffin/claude-plugins/tree/main/plugins/smoky-mountain-backdrop), a backdrop for the Claude app.
 - [smoky-mountain-wallpaper](https://github.com/NerdyGriffin/smoky-mountain-wallpaper), a KDE Plasma 6 wallpaper.
 
 `scene.mjs` is one file. It imports nothing and needs no web page and no Node, only a JavaScript engine. It returns the picture as an SVG string, 640×180 units (32:9).
+
+![Eight days: each season, and the turn from one to the next, with the sun and moon crossing the sky](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/seasons-cycle.gif)
+
+| Sunrise (6:00) | Noon (12:00) |
+| --- | --- |
+| ![Sunrise](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/sunrise.png) | ![Noon](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/noon.png) |
+
+| Sunset (17:50) | Midnight (0:00) |
+| --- | --- |
+| ![Sunset](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/sunset.png) | ![Midnight](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/midnight.png) |
+
+The seasons follow the calendar:
+
+![Spring, summer, autumn and winter](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/seasons.png)
+
+The moon is drawn in its real phase:
+
+![The eight moon phases](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/moon-phases.png)
+
+Each minute's picture differs a little from the last:
+
+![Fifty minutes in each season, one frame a minute](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/minute-by-minute.gif)
+
+The whole scene is 32:9, and narrower screens show its middle:
+
+![The whole scene at 32:9](https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/wide.png)
 
 ## Use it in a host
 
@@ -92,6 +118,14 @@ Dependabot follows the branch, not version tags: every commit on `main` here is 
 ## Checking a change
 
 `node test.mjs` checks the scene on Node: every minute builds, options work, and a set of pictures match the ones recorded in `golden.json`. After a change that is meant to alter the picture, record the new ones with `--update`. A workflow runs it on every push and pull request.
+
+## The pictures
+
+`node tools/render-pictures.mjs` makes every picture above from the scene, into `pictures/`, with a fixed seed so they only change when the scene does. It needs Node and Chrome or Edge. A workflow runs it when the scene changes on `main` and puts the result on the [`pictures`](https://github.com/NerdyGriffin/smoky-mountain-scene/tree/pictures) branch, away from `main`, so that hosts do not download them with the submodule. Any README can show them from there:
+
+```
+https://raw.githubusercontent.com/NerdyGriffin/smoky-mountain-scene/pictures/noon.png
+```
 
 ## License
 

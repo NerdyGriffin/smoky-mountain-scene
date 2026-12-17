@@ -1,0 +1,44 @@
+# Makes the README's pictures from the scene and puts them on the `pictures` branch, as
+# its one commit. They stay off main because hosts carry main as a submodule: there they
+# would be downloaded with it, and each new set would reach every host as an update.
+name: Render pictures
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scene.mjs
+      - tools/render-pictures.mjs
+      - .github/workflows/render-pictures.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-pictures
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # The runner has Chrome; the script finds it, and needs nothing installed.
+      - name: Render
+        run: node tools/render-pictures.mjs
+
+      - name: Put them on the pictures branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan pictures
+          cp pictures/* .
+          git add -- *.png *.gif
+          git commit -q -m "Pictures of the scene at ${GITHUB_SHA::7}"
+          git push --force origin pictures
