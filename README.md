@@ -5,7 +5,7 @@
 A pixel-art Smoky Mountains view whose sky follows the clock, with moon phases, seasons, and small things that move each minute. This repository is its source, kept apart from any one host so that several can show the same scene:
 
 - [smoky-mountain-backdrop](https://github.com/NerdyGriffin/claude-plugins/tree/main/plugins/smoky-mountain-backdrop), a backdrop for the Claude app.
-- [smoky-mountain-wallpaper](https://github.com/NerdyGriffin/smoky-mountain-wallpaper), a KDE Plasma 6 wallpaper.
+- [smoky-mountain-wallpaper](https://github.com/NerdyGriffin/smoky-mountain-wallpaper), a desktop wallpaper for KDE Plasma 6 and, on Windows, for Lively Wallpaper and Wallpaper Engine.
 
 `scene.mjs` is one file. It imports nothing and needs no web page and no Node, only a JavaScript engine. It returns the picture as an SVG string, 640×180 units (32:9).
 
